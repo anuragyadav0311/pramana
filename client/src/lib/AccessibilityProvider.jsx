@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
+import { Settings, X } from 'lucide-react';
 import { useI18n, LANGUAGES } from './i18n';
 
 const AccessibilityContext = createContext();
@@ -164,9 +165,9 @@ export function AccessibilityProvider({ children }) {
         title="Accessibility Settings"
         aria-label="Open accessibility settings"
         aria-haspopup="dialog"
-        style={{ fontSize: '1.2rem', padding: 0 }}
+        style={{ padding: 0 }}
       >
-        ⚙️
+        <Settings size={18} />
       </button>
 
       {/* Irlen Syndrome Color Tint Overlay */}
@@ -201,8 +202,12 @@ export function AccessibilityProvider({ children }) {
             aria-labelledby="a11y-panel-title"
           >
             <div className="a11y-header">
-              <h2 id="a11y-panel-title">⚙️ {t('settings_title')}</h2>
-              <button onClick={() => setIsOpen(false)} aria-label="Close accessibility settings">✕</button>
+              <h2 id="a11y-panel-title" style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                <Settings size={18} /> {t('settings_title')}
+              </h2>
+              <button onClick={() => setIsOpen(false)} aria-label="Close accessibility settings" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                <X size={18} />
+              </button>
             </div>
             
             <div className="a11y-scroll-content">

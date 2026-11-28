@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { Rocket } from 'lucide-react';
 import {
   usePmGraphData,
   installPmAnswerInterceptor,
@@ -290,7 +291,7 @@ function PmQuestBanner({ onSelect }) {
       <button className="quest-banner-btn" onClick={() => onSelect(suggested.id)}>
         <div className="quest-banner-content">
           <div className="quest-banner-header">
-            <span>🚀</span>
+            <Rocket size={15} style={{ color: 'var(--clr-accent, #e8864a)' }} />
             <span className="quest-banner-tag">Today's Quest</span>
           </div>
           <h3 className="quest-banner-title">{suggested.label}</h3>
@@ -376,7 +377,7 @@ function PmSuggestIcon({ moduleId, onNavigate }) {
           onMouseEnter={e => e.currentTarget.style.background = '#e07c36'}
           onMouseLeave={e => e.currentTarget.style.background = '#F08C46'}
         >
-          <span style={{ fontSize: '0.8rem' }}>🚀</span>
+          <Rocket size={13} style={{ color: 'var(--clr-accent, #e8864a)' }} />
           {mod.label}
         </button>
       )) : (

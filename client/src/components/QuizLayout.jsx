@@ -1,4 +1,5 @@
 import React from 'react';
+import { Zap, Target, RotateCcw, ArrowLeft } from 'lucide-react';
 
 /**
  * QuizLayout Component
@@ -26,9 +27,13 @@ export function QuizLayout({ title, subtitle, onBack, children, timer, sessionGo
           minWidth: 56,
           textAlign: 'center',
           transition: 'color 0.3s, background 0.3s',
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 4,
           animation: urgent ? 'timerPulse 0.5s ease-in-out infinite alternate' : 'none',
         }}>
-          ⚡ {left}s
+          <Zap size={15} /> {left}s
         </div>
       );
     }
@@ -38,18 +43,19 @@ export function QuizLayout({ title, subtitle, onBack, children, timer, sessionGo
   const goalBadge = (() => {
     if (!sessionGoal || sessionGoal === 'standard') return null;
     const cfg = {
-      speed: { label: '⚡ Speed Run', bg: 'rgba(255,179,0,0.18)', border: '#ffb300', color: '#ffb300' },
-      perfect: { label: '🎯 Perfect Solve', bg: 'rgba(244,67,54,0.18)', border: '#f44336', color: '#f44336' },
-      revision: { label: '🔄 Revision', bg: 'rgba(33,150,243,0.18)', border: '#2196f3', color: '#2196f3' },
+      speed: { label: 'Speed Run', Icon: Zap, bg: 'rgba(255,179,0,0.18)', border: '#ffb300', color: '#ffb300' },
+      perfect: { label: 'Perfect Solve', Icon: Target, bg: 'rgba(244,67,54,0.18)', border: '#f44336', color: '#f44336' },
+      revision: { label: 'Revision', Icon: RotateCcw, bg: 'rgba(33,150,243,0.18)', border: '#2196f3', color: '#2196f3' },
     }[sessionGoal];
     if (!cfg) return null;
+    const GoalIcon = cfg.Icon;
     return (
       <div style={{
-        display: 'inline-flex', alignItems: 'center', gap: 4,
+        display: 'inline-flex', alignItems: 'center', gap: 5,
         padding: '2px 10px', borderRadius: 20, fontSize: '0.78rem', fontWeight: 600,
         background: cfg.bg, border: `1.5px solid ${cfg.border}`, color: cfg.color,
       }}>
-        {cfg.label}
+        <GoalIcon size={13} /> {cfg.label}
       </div>
     );
   })();
@@ -65,7 +71,9 @@ export function QuizLayout({ title, subtitle, onBack, children, timer, sessionGo
   return (
     <>
       <div className="header-row">
-        <button className="back-button" onClick={onBack}>← Home</button>
+        <button className="back-button" onClick={onBack} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <ArrowLeft size={15} /> Home
+        </button>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           {goalBadge}
           {timerDisplay}

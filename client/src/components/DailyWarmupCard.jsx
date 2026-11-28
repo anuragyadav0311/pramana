@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { Flame, Zap, Brain } from 'lucide-react';
 import WarmupModal from './WarmupModal';
 
 export default function DailyWarmupCard({ completedTopics = [], onSelectTopic, apiBase = '' }) {
@@ -83,7 +84,7 @@ export default function DailyWarmupCard({ completedTopics = [], onSelectTopic, a
       {/* Top Header Row */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <span style={{ fontSize: '1.4rem' }}>🧠</span>
+          <Brain size={22} style={{ color: 'var(--clr-accent, #e8864a)' }} />
           <div>
             <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700, color: 'var(--clr-text, #fff)' }}>
               Daily Spaced Review
@@ -107,7 +108,7 @@ export default function DailyWarmupCard({ completedTopics = [], onSelectTopic, a
           fontWeight: 600,
           color: weeklyStreak > 0 ? '#ff9800' : 'var(--clr-text-soft, #aaa)'
         }}>
-          <span>🔥</span>
+          <Flame size={18} style={{ color: '#f97316' }} />
           <span>{weeklyStreak} {weeklyStreak === 1 ? 'Week' : 'Weeks'} Streak</span>
         </div>
       </div>
@@ -192,7 +193,7 @@ export default function DailyWarmupCard({ completedTopics = [], onSelectTopic, a
             </>
           ) : (
             <>
-              <span>⚡</span> Start 2-Min Warmup (3 Qs)
+              <Zap size={16} /> Start 2-Min Warmup (3 Qs)
             </>
           )}
         </button>

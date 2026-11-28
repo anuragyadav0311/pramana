@@ -3610,8 +3610,9 @@ button:disabled {
 /* Guide Button (Dynamic Tour) */
 .guide-toggle {
   position: fixed;
-  top: 16px;
-  left: 16px;           /* anchored to LEFT â€” can never overlap the right-side theme toggle */
+  bottom: 24px;
+  left: 24px;
+  top: auto;
   right: auto;
   background: linear-gradient(135deg, #e8864a, #d4703a);
   color: #fff;
@@ -3638,8 +3639,9 @@ button:disabled {
 }
 @media (max-width: 700px) {
   .guide-toggle {
-    top: 16px;
-    left: 12px;
+    bottom: 16px;
+    left: 14px;
+    top: auto;
     right: auto;
     font-size: 0.82rem;
     padding: 6px 12px;

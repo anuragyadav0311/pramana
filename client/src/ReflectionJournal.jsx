@@ -33,6 +33,7 @@
  * Private to the device — nothing is uploaded.
  */
 import { useEffect, useRef, useState } from 'react';
+import { BookOpen, Flame, Paperclip, FolderOpen, Bookmark, X } from 'lucide-react';
 import './ReflectionJournal.css';
 
 const RJ_LS_KEY = 'pramana-journal';
@@ -207,7 +208,12 @@ export default function ReflectionJournal() {
         title={open ? 'Close journal' : 'Reflection journal'}
         onClick={() => (open ? closePanel() : setOpen(true))}
       >
-        📓{streak > 0 && <span className="rj-streak-badge">🔥{streak}</span>}
+        <BookOpen size={20} />
+        {streak > 0 && (
+          <span className="rj-streak-badge" style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>
+            <Flame size={11} />{streak}
+          </span>
+        )}
       </button>
 
       {open && (
@@ -225,12 +231,14 @@ export default function ReflectionJournal() {
               />
 
               {quoteDraft === null ? (
-                <button className="rj-mention-btn" onClick={attachQuestion}>
-                  📎 Mention the question I'm on
+                <button className="rj-mention-btn" onClick={attachQuestion} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  <Paperclip size={14} /> Mention the question I'm on
                 </button>
               ) : (
                 <div className="rj-mention-box">
-                  <label className="rj-mention-label">📎 Question mentioned (edit if needed):</label>
+                  <label className="rj-mention-label" style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                    <Paperclip size={13} /> Question mentioned (edit if needed):
+                  </label>
                   <div className="rj-mention-row">
                     <input
                       className="rj-mention-input"
@@ -238,7 +246,9 @@ export default function ReflectionJournal() {
                       placeholder="Type or paste the question…"
                       onChange={(e) => setQuoteDraft(e.target.value)}
                     />
-                    <button className="rj-mention-remove" title="Remove" onClick={() => setQuoteDraft(null)}>✕</button>
+                    <button className="rj-mention-remove" title="Remove" onClick={() => setQuoteDraft(null)} style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                      <X size={14} />
+                    </button>
                   </div>
                 </div>
               )}
@@ -250,7 +260,7 @@ export default function ReflectionJournal() {
                   title={`All notes${journal.entries.length > 0 ? ` (${journal.entries.length})` : ''}`}
                   aria-label={`All notes${journal.entries.length > 0 ? ` (${journal.entries.length})` : ''}`}
                 >
-                  🗂
+                  <FolderOpen size={16} />
                 </button>
                 <button
                   className="rj-btn rj-btn-icon"
@@ -259,7 +269,7 @@ export default function ReflectionJournal() {
                   title="Save note"
                   aria-label="Save note"
                 >
-                  🔖
+                  <Bookmark size={16} />
                 </button>
               </div>
             </div>

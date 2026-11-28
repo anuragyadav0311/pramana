@@ -144,6 +144,7 @@ if (SUBPATH_REDIRECT && SUBPATH_REDIRECT !== '/') {
 const auth = require('./auth');
 const transferScenarios = require('./transferScenarios');
 const progress = require('./progress');
+const classrooms = require('./classrooms');
 const hints = require('./hints');
 const translate = require('./translate');
 
@@ -157,6 +158,7 @@ try {
 }
 app.use('/api/auth', auth.router);
 app.use('/api/progress', progress.router);
+app.use('/api/classrooms', classrooms.router);
 app.use('/api/hints', hints);
 app.use('/api/translate', translate.router);
 app.use('/api/review', require('./routes/review'));
@@ -325,8 +327,34 @@ app.use((req, res, next) => {
     (async () => {
       try {
         const user = await getUserFromReq(req);
+        const details = extractAttemptDetails(req);
+        if (details && typeof data?.correct === 'boolean') {
+          // Also record progress from JWT even if MongoDB is offline
+          let jwtUser = null;
+          try {
+            const authHeader = req.get('authorization') || '';
+            const m = /^Bearer\s+(.+)$/i.exec(authHeader);
+            if (m) {
+              const jwt = require('jsonwebtoken');
+              jwtUser = jwt.verify(m[1], auth.JWT_SECRET);
+            }
+          } catch {}
+          if (user || jwtUser) {
+            const uid = user?._id ? user._id.toString() : (jwtUser?.sub || jwtUser?.username);
+            const uname = user?.username || jwtUser?.username;
+            // Avoid double-counting topics that already call useProgressSubmit
+            const clientHandled = new Set(['addition', 'gk', 'vocab']);
+            if (!clientHandled.has(details.topicKey)) {
+              await progress.recordTopicAttempt({
+                userId: uid,
+                username: uname,
+                topic: details.topicKey,
+                isCorrect: !!data.correct,
+              });
+            }
+          }
+        }
         if (user) {
-          const details = extractAttemptDetails(req);
           if (details) {
             const { topicKey, questionPrompt, userInput } = details;
             

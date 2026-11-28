@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAccessibility } from '../../lib/AccessibilityProvider';
 import {
   Home,
@@ -9,7 +9,17 @@ import {
   User,
   Menu,
   X,
+  GraduationCap,
+  School,
 } from 'lucide-react';
+
+function readStoredUser() {
+  try {
+    return JSON.parse(localStorage.getItem('pramana-auth-user') || 'null');
+  } catch {
+    return null;
+  }
+}
 
 /**
  * LandingNavbar Component
@@ -24,7 +34,21 @@ export default function LandingNavbar({
   toggleTheme = () => {},
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [user, setUser] = useState(readStoredUser);
   const { setIsOpen: setA11yOpen } = useAccessibility();
+
+  useEffect(() => {
+    const sync = () => setUser(readStoredUser());
+    window.addEventListener('pramana-auth-change', sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener('pramana-auth-change', sync);
+      window.removeEventListener('storage', sync);
+    };
+  }, []);
+
+  const isTeacher = user && (user.role === 'teacher' || user.role === 'admin');
+  const base = (import.meta.env.BASE_URL || '/').replace(/\/+$/, '');
 
   const handleNavClick = (sectionId) => {
     setMobileOpen(false);
@@ -113,6 +137,30 @@ export default function LandingNavbar({
                 <span>All Puzzles</span>
               </button>
             </li>
+            {isTeacher && (
+              <li>
+                <button
+                  type="button"
+                  className="landing-nav-link-btn"
+                  onClick={() => { window.location.href = `${base}/teacher`; }}
+                >
+                  <GraduationCap size={16} />
+                  <span>Teacher Dashboard</span>
+                </button>
+              </li>
+            )}
+            {user && !isTeacher && (
+              <li>
+                <button
+                  type="button"
+                  className="landing-nav-link-btn"
+                  onClick={() => { window.location.href = `${base}/classrooms`; }}
+                >
+                  <School size={16} />
+                  <span>My Classrooms</span>
+                </button>
+              </li>
+            )}
           </ul>
         </nav>
 
@@ -142,10 +190,12 @@ export default function LandingNavbar({
             type="button"
             className="landing-icon-btn"
             onClick={handleOpenAuth}
-            title="Account & Login"
+            title={user ? `${user.displayName || user.username} (${user.role})` : 'Account & Login'}
             aria-label="Account"
+            style={user ? { width: 'auto', padding: '0 12px', borderRadius: 999, gap: 6, fontSize: '0.82rem', fontWeight: 600 } : undefined}
           >
-            <User size={18} />
+            <User size={16} />
+            {user && <span>{user.displayName || user.username}</span>}
           </button>
 
           {/* Mobile hamburger toggle */}

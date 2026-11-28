@@ -106,9 +106,10 @@ const UserSchema = new mongoose.Schema({
     }
   ],
   gradeLevel: { type: String, default: 'Grade 3' },
+  displayName: { type: String, default: '' },
   coinBalance: { type: Number, default: 500 },
   xpScore: { type: Number, default: 500 },
-  role: { type: String, default: 'user', enum: ['user', 'admin'] }
+  role: { type: String, default: 'user', enum: ['user', 'student', 'teacher', 'admin'] }
 });
 
 // Mongoose 9 removed the `next` callback from document middleware: the hook is
@@ -143,6 +144,8 @@ const ProgressSchema = new mongoose.Schema({
   topic: { type: String, required: true }, // e.g., 'addition', 'basicarith'
   difficulty: { type: String, default: 'easy' }, // current adaptive level
   score: { type: Number, default: 0 }, // a metric of performance
+  attempts: { type: Number, default: 0 },
+  correctCount: { type: Number, default: 0 },
   seenQuestions: { type: [String], default: [] }, // history of unique question strings or prompts
   updatedAt: { type: Date, default: Date.now }
 });
@@ -274,18 +277,40 @@ if (ENV_SEED_USERS.length === 0) {
 }
 
 // In-memory fallback used when MongoDB is unavailable.
-// Keyed by lowercase username → bcrypt hash (populated at startup).
+// Keyed by lowercase username → bcrypt hash (populated at startup) and full user records.
 const inMemoryUsers = {};
+const inMemoryUserRecords = {};
+
+function isMongoConnected() {
+  return connected && mongoose.connection.readyState === 1;
+}
+
+const DEMO_USERS = [
+  { username: 'teacher', password: 'password123', role: 'teacher', displayName: 'Priya Sharma', gradeLevel: 'Faculty' },
+  { username: 'aarav', password: 'password123', role: 'student', displayName: 'Aarav Verma', gradeLevel: 'Class 2' },
+  { username: 'diya', password: 'password123', role: 'student', displayName: 'Diya Patel', gradeLevel: 'Class 2' },
+  { username: 'kabir', password: 'password123', role: 'student', displayName: 'Kabir Singh', gradeLevel: 'Class 3' },
+];
 
 async function seedUsers() {
   for (const u of SEED_USERS) {
+    const uname = u.username.toLowerCase();
     const hash = await bcrypt.hash(u.password, 10);
-    inMemoryUsers[u.username.toLowerCase()] = hash;
+    inMemoryUsers[uname] = hash;
+    inMemoryUserRecords[uname] = {
+      id: uname,
+      username: uname,
+      displayName: u.displayName || uname,
+      passwordHash: hash,
+      role: u.role || 'user',
+      gradeLevel: 'Class 2',
+      createdAt: new Date().toISOString(),
+    };
 
     if (!connected) continue;
 
     const existing = await User.findOne({
-      username: u.username.toLowerCase()
+      username: uname
     });
 
     if (existing) {
@@ -297,7 +322,7 @@ async function seedUsers() {
     }
 
     await User.create({
-      username: u.username.toLowerCase(),
+      username: uname,
       passwordHash: hash,
       role: u.role || 'user'
     });
@@ -306,13 +331,55 @@ async function seedUsers() {
       `[auth] seeded user: ${u.username}${u.role ? ' (' + u.role + ')' : ''}`
     );
   }
+
+  // Seed demo accounts for in-memory / local development if not in test mode
+  if (process.env.NODE_ENV !== 'test') {
+    for (const d of DEMO_USERS) {
+      const uname = d.username.toLowerCase();
+      if (!inMemoryUserRecords[uname]) {
+        const hash = await bcrypt.hash(d.password, 10);
+        inMemoryUsers[uname] = hash;
+        inMemoryUserRecords[uname] = {
+          id: uname,
+          username: uname,
+          displayName: d.displayName,
+          passwordHash: hash,
+          role: d.role,
+          gradeLevel: d.gradeLevel,
+          createdAt: new Date().toISOString(),
+        };
+      }
+      if (connected) {
+        const existing = await User.findOne({ username: uname });
+        if (!existing) {
+          await User.create({
+            username: uname,
+            displayName: d.displayName,
+            passwordHash: inMemoryUsers[uname],
+            role: d.role,
+            gradeLevel: d.gradeLevel,
+          });
+        }
+      }
+    }
+  }
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
+function isTeacherRole(role) {
+  return role === 'teacher' || role === 'admin';
+}
+
 function signToken(user) {
+  const id = user._id ? user._id.toString() : (user.id || user.username);
   return jwt.sign(
-    { sub: user._id ? user._id.toString() : user.username, username: user.username, role: user.role || 'user' },
+    {
+      sub: id,
+      username: user.username,
+      role: user.role || 'user',
+      displayName: user.displayName || user.username,
+    },
     JWT_SECRET,
     { expiresIn: JWT_TTL }
   );
@@ -324,11 +391,23 @@ function requireAuth(req, res, next) {
   if (!m) return res.status(401).json({ error: 'missing token' });
   try {
     const payload = jwt.verify(m[1], JWT_SECRET);
-    req.user = { id: payload.sub, username: payload.username, role: payload.role || 'user' };
+    req.user = {
+      id: payload.sub,
+      username: payload.username,
+      role: payload.role || 'user',
+      displayName: payload.displayName || payload.username,
+    };
     next();
   } catch (_e) {
     return res.status(401).json({ error: 'invalid or expired token' });
   }
+}
+
+function requireTeacher(req, res, next) {
+  if (!req.user || !isTeacherRole(req.user.role)) {
+    return res.status(403).json({ error: 'teacher access required' });
+  }
+  next();
 }
 
 function requireAdmin(req, res, next) {
@@ -340,33 +419,164 @@ function requireAdmin(req, res, next) {
 
 const router = express.Router();
 
+router.post('/register', async (req, res) => {
+  try {
+    const body = req.body || {};
+    const username = String(body.username || '').trim().toLowerCase();
+    const password = String(body.password || '');
+    const displayName = String(body.displayName || username).trim().slice(0, 60);
+    const requestedRole = String(body.role || 'student').trim().toLowerCase();
+    const role = requestedRole === 'teacher' ? 'teacher' : 'student';
+    const gradeLevel = String(body.gradeLevel || (role === 'teacher' ? 'Faculty' : 'Class 2')).trim().slice(0, 30);
+
+    if (!username || username.length < 3 || username.length > 32 || !/^[a-z0-9_.-]+$/.test(username)) {
+      return res.status(400).json({ error: 'Username must be 3-32 characters (letters, numbers, _, ., -)' });
+    }
+    if (!password || password.length < 4) {
+      return res.status(400).json({ error: 'Password must be at least 4 characters' });
+    }
+
+    const passwordHash = await bcrypt.hash(password, 10);
+
+    if (isMongoConnected()) {
+      const existing = await User.findOne({ username });
+      if (existing) {
+        return res.status(409).json({ error: 'Username already taken' });
+      }
+      const user = await User.create({
+        username,
+        displayName,
+        passwordHash,
+        role,
+        gradeLevel,
+      });
+      const token = signToken(user);
+      return res.status(201).json({
+        token,
+        user: {
+          id: user._id.toString(),
+          username: user.username,
+          displayName: user.displayName || user.username,
+          role: user.role,
+          gradeLevel: user.gradeLevel,
+        },
+      });
+    }
+
+    if (inMemoryUserRecords[username] || inMemoryUsers[username]) {
+      return res.status(409).json({ error: 'Username already taken' });
+    }
+
+    inMemoryUsers[username] = passwordHash;
+    inMemoryUserRecords[username] = {
+      id: username,
+      username,
+      displayName: displayName || username,
+      passwordHash,
+      role,
+      gradeLevel,
+      createdAt: new Date().toISOString(),
+    };
+    const token = signToken(inMemoryUserRecords[username]);
+    return res.status(201).json({
+      token,
+      user: {
+        id: username,
+        username,
+        displayName: displayName || username,
+        role,
+        gradeLevel,
+      },
+    });
+  } catch (err) {
+    logger.error(null, '[auth] register error:', err);
+    return res.status(500).json({ error: 'Registration failed' });
+  }
+});
+
 router.post('/login', async (req, res) => {
   const username = String((req.body || {}).username || '').trim().toLowerCase();
   const password = String((req.body || {}).password || '');
   if (!username || !password) return res.status(400).json({ error: 'username and password are required' });
 
-  if (connected) {
+  if (isMongoConnected()) {
     const user = await User.findOne({ username });
     if (!user) return res.status(401).json({ error: 'invalid credentials' });
     const ok = await bcrypt.compare(password, user.passwordHash);
     if (!ok) return res.status(401).json({ error: 'invalid credentials' });
     const token = signToken(user);
-    return res.json({ token, user: { username: user.username, role: user.role || 'user' } });
+    return res.json({
+      token,
+      user: {
+        id: user._id.toString(),
+        username: user.username,
+        displayName: user.displayName || user.username,
+        role: user.role || 'user',
+        gradeLevel: user.gradeLevel || 'Grade 3',
+      },
+    });
   }
 
-  // Fallback: check against in-memory seed users when MongoDB is unavailable.
-  const hash = inMemoryUsers[username];
+  // Fallback: check against in-memory users when MongoDB is unavailable.
+  const record = inMemoryUserRecords[username];
+  const hash = record ? record.passwordHash : inMemoryUsers[username];
   if (!hash) return res.status(401).json({ error: 'invalid credentials' });
   const ok = await bcrypt.compare(password, hash);
   if (!ok) return res.status(401).json({ error: 'invalid credentials' });
   const seedUser = SEED_USERS.find(u => u.username.toLowerCase() === username);
-  const role = seedUser?.role || 'user';
-  const token = signToken({ username, role });
-  res.json({ token, user: { username, role } });
+  const role = record?.role || seedUser?.role || 'user';
+  const displayName = record?.displayName || username;
+  const gradeLevel = record?.gradeLevel || 'Class 2';
+  const token = signToken({ id: record?.id || username, username, role, displayName });
+  res.json({ token, user: { id: record?.id || username, username, displayName, role, gradeLevel } });
 });
 
-router.get('/me', requireAuth, (req, res) => {
-  res.json({ user: req.user });
+router.get('/me', requireAuth, async (req, res) => {
+  if (isMongoConnected()) {
+    try {
+      const user = await User.findOne({ username: req.user.username }).select('-passwordHash');
+      if (user) {
+        return res.json({
+          user: {
+            id: user._id.toString(),
+            username: user.username,
+            displayName: user.displayName || user.username,
+            role: user.role || 'user',
+            gradeLevel: user.gradeLevel || 'Grade 3',
+          },
+        });
+      }
+    } catch (_e) {}
+  }
+  const record = inMemoryUserRecords[req.user.username];
+  res.json({
+    user: {
+      id: req.user.id,
+      username: req.user.username,
+      displayName: record?.displayName || req.user.displayName || req.user.username,
+      role: req.user.role,
+      gradeLevel: record?.gradeLevel || 'Class 2',
+    },
+  });
 });
 
-module.exports = { connectMongo, seedUsers, router, requireAuth, requireAdmin, JWT_SECRET, User, Progress, ContrastProgress, StudentAttemptLog, UserStats, UserMilestone, UserTopicProgress, UserCollectionProgress };
+module.exports = {
+  connectMongo,
+  seedUsers,
+  router,
+  requireAuth,
+  requireTeacher,
+  requireAdmin,
+  isTeacherRole,
+  isMongoConnected,
+  inMemoryUserRecords,
+  JWT_SECRET,
+  User,
+  Progress,
+  ContrastProgress,
+  StudentAttemptLog,
+  UserStats,
+  UserMilestone,
+  UserTopicProgress,
+  UserCollectionProgress,
+};

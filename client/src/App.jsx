@@ -26,6 +26,23 @@
 import { HintModal } from './components/HintSystem/HintModal.jsx';
 import { useQuizHintsAndXp } from './components/HintSystem/useHints.jsx';
 import React, { useEffect, useState, useRef, useMemo, useCallback } from 'react';
+import {
+  Sun,
+  Moon,
+  Compass,
+  BarChart3,
+  GraduationCap,
+  School,
+  Info,
+  Globe,
+  Target,
+  Puzzle,
+  Ghost,
+  Zap,
+  RotateCcw,
+  Trophy,
+  ArrowLeft,
+} from 'lucide-react';
 import ConceptualVisualDiagram from './components/ConceptualVisualDiagram';
 import VoiceAssistant from './components/VoiceAssistant';
 import OnboardingTour from './components/OnboardingTour';
@@ -51,6 +68,8 @@ import { pmTrackAnswer } from './pathMapHelpers';
 import { TILES, FEATURED_TILES, MATH_LAB_ENTRY, GEOCRAFT_ENTRY } from './features/tiles'
 import LandingPage from './components/LandingPage/LandingPage.jsx'
 import LandingNavbar from './components/LandingPage/LandingNavbar.jsx'
+import TeacherDashboard from './components/TeacherDashboard.jsx'
+import StudentClassroomsView from './components/StudentClassroomsView.jsx'
 import { createDynamicWeightBank } from './balanceScaleBank.js';
 
 
@@ -290,18 +309,37 @@ function useAuth() {
     setUser(data.user)
     return data.user
   }
+  const register = async ({ username, password, displayName, role, gradeLevel }) => {
+    const r = await fetch(`${API}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password, displayName, role, gradeLevel }),
+    })
+    if (!r.ok) {
+      const err = await r.json().catch(() => ({ error: 'registration failed' }))
+      throw new Error(err.error || `registration failed (HTTP ${r.status})`)
+    }
+    const data = await r.json()
+    authSet(data.token, data.user)
+    setUser(data.user)
+    return data.user
+  }
   const logout = () => { authClear(); setUser(null) }
-  return { user, login, logout }
+  return { user, login, register, logout }
 }
 
-// Hamburger button (top-right) + dropdown + login modal.
+// Hamburger button (top-right) + dropdown + login/signup modal.
 // Renders globally — sits next to the .theme-toggle.
 function AuthMenu({ t = (s) => s }) {
-  const { user, login, logout } = useAuth()
+  const { user, login, register, logout } = useAuth()
   const [open, setOpen] = useState(false)
   const [showLogin, setShowLogin] = useState(false)
+  const [authTab, setAuthTab] = useState('login') // 'login' | 'register'
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
+  const [displayName, setDisplayName] = useState('')
+  const [regRole, setRegRole] = useState('student')
+  const [gradeLevel, setGradeLevel] = useState('Class 2')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -339,20 +377,47 @@ function AuthMenu({ t = (s) => s }) {
     setOpen(false)
   }
 
+  const handlePostAuthRedirect = (loggedInUser) => {
+    setShowLogin(false); setOpen(false)
+    setUsername(''); setPassword(''); setDisplayName('')
+    if (isVisualLearning) {
+      window.location.reload()
+    } else if (loggedInUser && (loggedInUser.role === 'teacher' || loggedInUser.role === 'admin')) {
+      window.location.href = withBase('/teacher')
+    } else {
+      window.location.href = withBase('/?view=puzzles')
+    }
+  }
+
   const submit = async (e) => {
     if (e && e.preventDefault) e.preventDefault()
     setError(''); setBusy(true)
     try {
-      await login(username.trim(), password)
-      setShowLogin(false); setOpen(false)
-      setUsername(''); setPassword('')
-      if (isVisualLearning) {
-        window.location.reload()
+      let signedUser
+      if (authTab === 'register') {
+        signedUser = await register({
+          username: username.trim(),
+          password,
+          displayName: displayName.trim() || username.trim(),
+          role: regRole,
+          gradeLevel: regRole === 'teacher' ? 'Faculty' : gradeLevel,
+        })
       } else {
-        window.location.href = withBase('/tenth')
+        signedUser = await login(username.trim(), password)
       }
+      handlePostAuthRedirect(signedUser)
     } catch (err) {
-      setError(err.message || 'login failed')
+      setError(err.message || (authTab === 'register' ? 'registration failed' : 'login failed'))
+    } finally { setBusy(false) }
+  }
+
+  const quickDemoLogin = async (demoUser, demoPass) => {
+    setError(''); setBusy(true)
+    try {
+      const signedUser = await login(demoUser, demoPass)
+      handlePostAuthRedirect(signedUser)
+    } catch (err) {
+      setError(err.message || 'demo login failed')
     } finally { setBusy(false) }
   }
 
@@ -399,10 +464,30 @@ function AuthMenu({ t = (s) => s }) {
           }}>
             {user ? (
               <>
-                <div style={{ padding: '8px 12px', fontSize: '0.85rem', opacity: 0.75 }}>
-                  Signed in as <strong>{user.username}</strong>
+                <div style={{ padding: '8px 12px', fontSize: '0.85rem', opacity: 0.85 }}>
+                  <div>Signed in as <strong>{user.displayName || user.username}</strong></div>
+                  <div style={{ fontSize: '0.75rem', opacity: 0.75, marginTop: 2, textTransform: 'capitalize', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                    Role: {user.role === 'teacher' || user.role === 'admin' ? <><GraduationCap size={13} /> Teacher</> : <><School size={13} /> Student</>}
+                  </div>
                 </div>
                 <hr style={{ border: 'none', borderTop: '1px solid var(--clr-border, #444)', margin: '4px 0' }} />
+                {(user.role === 'teacher' || user.role === 'admin') ? (
+                  <button
+                    type="button"
+                    onClick={() => { window.location.href = withBase('/teacher'); setOpen(false) }}
+                    style={{ width: '100%', textAlign: 'left', padding: '8px 12px', borderRadius: 6, background: 'var(--clr-accent-soft, rgba(232,134,74,0.18))', border: 'none', color: 'var(--clr-accent, #e8864a)', cursor: 'pointer', fontSize: '0.95rem', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 8 }}
+                  >
+                    <BarChart3 size={16} /> Teacher Dashboard
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => { window.location.href = withBase('/classrooms'); setOpen(false) }}
+                    style={{ width: '100%', textAlign: 'left', padding: '8px 12px', borderRadius: 6, background: 'var(--clr-accent-soft, rgba(232,134,74,0.18))', border: 'none', color: 'var(--clr-accent, #e8864a)', cursor: 'pointer', fontSize: '0.95rem', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 8 }}
+                  >
+                    <School size={16} /> My Classrooms
+                  </button>
+                )}
                 {!isVisualLearning && (
                   <>
                     <button
@@ -450,15 +535,26 @@ function AuthMenu({ t = (s) => s }) {
                 </button>
               </>
             ) : (
-              <button
-                type="button"
-                onClick={() => { setShowLogin(true); setOpen(false) }}
-                style={{ width: '100%', textAlign: 'left', padding: '10px 12px', borderRadius: 6, background: 'transparent', border: 'none', color: 'var(--clr-text)', cursor: 'pointer', fontSize: '0.95rem' }}
-                onMouseEnter={e => { e.currentTarget.style.background = 'rgba(255,255,255,0.06)' }}
-                onMouseLeave={e => { e.currentTarget.style.background = 'transparent' }}
-              >
-                Log in
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => { setAuthTab('login'); setShowLogin(true); setOpen(false) }}
+                  style={{ width: '100%', textAlign: 'left', padding: '10px 12px', borderRadius: 6, background: 'transparent', border: 'none', color: 'var(--clr-text)', cursor: 'pointer', fontSize: '0.95rem' }}
+                  onMouseEnter={e => { e.currentTarget.style.background = 'rgba(255,255,255,0.06)' }}
+                  onMouseLeave={e => { e.currentTarget.style.background = 'transparent' }}
+                >
+                  Log in
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setAuthTab('register'); setShowLogin(true); setOpen(false) }}
+                  style={{ width: '100%', textAlign: 'left', padding: '10px 12px', borderRadius: 6, background: 'transparent', border: 'none', color: 'var(--clr-text)', cursor: 'pointer', fontSize: '0.95rem' }}
+                  onMouseEnter={e => { e.currentTarget.style.background = 'rgba(255,255,255,0.06)' }}
+                  onMouseLeave={e => { e.currentTarget.style.background = 'transparent' }}
+                >
+                  Create account
+                </button>
+              </>
             )}
           </div>
         </>
@@ -467,21 +563,90 @@ function AuthMenu({ t = (s) => s }) {
       {showLogin && (
         <div
           onClick={() => { setShowLogin(false); setError('') }}
-          style={{ position: 'fixed', inset: 0, zIndex: 1100, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+          style={{ position: 'fixed', inset: 0, zIndex: 1100, background: 'rgba(0,0,0,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}
         >
           <form
             onClick={e => e.stopPropagation()}
             onSubmit={submit}
             style={{
-              minWidth: 320, maxWidth: 360, padding: 24,
+              width: '100%', maxWidth: 400, padding: 24,
               background: 'var(--clr-surface, #1c1c1f)',
               border: '1px solid var(--clr-border, #444)',
-              borderRadius: 12,
+              borderRadius: 14,
               color: 'var(--clr-text)',
-              boxShadow: '0 10px 40px rgba(0,0,0,0.5)',
+              boxShadow: '0 14px 48px rgba(0,0,0,0.55)',
             }}
           >
-            <h2 style={{ marginTop: 0, marginBottom: 16 }}>Log in</h2>
+            <div style={{ display: 'flex', gap: 8, marginBottom: 18, background: 'rgba(255,255,255,0.05)', padding: 4, borderRadius: 10 }}>
+              <button
+                type="button"
+                onClick={() => { setAuthTab('login'); setError('') }}
+                style={{
+                  flex: 1, padding: '8px 12px', borderRadius: 8, border: 'none', cursor: 'pointer', fontWeight: 700,
+                  background: authTab === 'login' ? 'var(--clr-accent, #e8864a)' : 'transparent',
+                  color: authTab === 'login' ? '#fff' : 'var(--clr-text)',
+                }}
+              >
+                Log in
+              </button>
+              <button
+                type="button"
+                onClick={() => { setAuthTab('register'); setError('') }}
+                style={{
+                  flex: 1, padding: '8px 12px', borderRadius: 8, border: 'none', cursor: 'pointer', fontWeight: 700,
+                  background: authTab === 'register' ? 'var(--clr-accent, #e8864a)' : 'transparent',
+                  color: authTab === 'register' ? '#fff' : 'var(--clr-text)',
+                }}
+              >
+                Sign up
+              </button>
+            </div>
+
+            {authTab === 'register' && (
+              <div style={{ marginBottom: 14 }}>
+                <div style={{ fontSize: '0.85rem', marginBottom: 6, opacity: 0.85 }}>I am a…</div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                  <button
+                    type="button"
+                    onClick={() => setRegRole('student')}
+                    style={{
+                      padding: '10px 8px', borderRadius: 8, cursor: 'pointer', fontWeight: 700, fontSize: '0.9rem',
+                      border: regRole === 'student' ? '2px solid var(--clr-correct, #5cb87a)' : '1px solid var(--clr-border, #555)',
+                      background: regRole === 'student' ? 'var(--clr-correct-bg, rgba(92,184,122,0.15))' : 'transparent',
+                      color: 'var(--clr-text)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6,
+                    }}
+                  >
+                    <School size={16} /> Student
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRegRole('teacher')}
+                    style={{
+                      padding: '10px 8px', borderRadius: 8, cursor: 'pointer', fontWeight: 700, fontSize: '0.9rem',
+                      border: regRole === 'teacher' ? '2px solid var(--clr-accent, #e8864a)' : '1px solid var(--clr-border, #555)',
+                      background: regRole === 'teacher' ? 'var(--clr-accent-soft, rgba(232,134,74,0.18))' : 'transparent',
+                      color: 'var(--clr-text)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6,
+                    }}
+                  >
+                    <GraduationCap size={16} /> Teacher
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {authTab === 'register' && (
+              <label style={{ display: 'block', marginBottom: 12, fontSize: '0.9rem' }}>
+                Full Name
+                <input
+                  type="text"
+                  value={displayName}
+                  onChange={e => setDisplayName(e.target.value)}
+                  placeholder={regRole === 'teacher' ? 'e.g. Priya Sharma' : 'e.g. Aarav Verma'}
+                  style={{ display: 'block', width: '100%', marginTop: 4, padding: '10px 12px', borderRadius: 6, border: '1px solid var(--clr-border, #555)', background: 'var(--clr-surface, #1c1c1f)', color: 'var(--clr-text)', boxSizing: 'border-box' }}
+                />
+              </label>
+            )}
+
             <label style={{ display: 'block', marginBottom: 12, fontSize: '0.9rem' }}>
               Username
               <input
@@ -490,30 +655,75 @@ function AuthMenu({ t = (s) => s }) {
                 onChange={e => setUsername(e.target.value)}
                 autoFocus
                 autoComplete="username"
+                placeholder="letters, numbers, _ or ."
                 style={{ display: 'block', width: '100%', marginTop: 4, padding: '10px 12px', borderRadius: 6, border: '1px solid var(--clr-border, #555)', background: 'var(--clr-surface, #1c1c1f)', color: 'var(--clr-text)', boxSizing: 'border-box' }}
               />
             </label>
+
             <label style={{ display: 'block', marginBottom: 12, fontSize: '0.9rem' }}>
               Password
               <input
                 type="password"
                 value={password}
                 onChange={e => setPassword(e.target.value)}
-                autoComplete="current-password"
+                autoComplete={authTab === 'register' ? 'new-password' : 'current-password'}
                 style={{ display: 'block', width: '100%', marginTop: 4, padding: '10px 12px', borderRadius: 6, border: '1px solid var(--clr-border, #555)', background: 'var(--clr-surface, #1c1c1f)', color: 'var(--clr-text)', boxSizing: 'border-box' }}
               />
             </label>
+
+            {authTab === 'register' && regRole === 'student' && (
+              <label style={{ display: 'block', marginBottom: 12, fontSize: '0.9rem' }}>
+                Class / Grade
+                <select
+                  value={gradeLevel}
+                  onChange={e => setGradeLevel(e.target.value)}
+                  style={{ display: 'block', width: '100%', marginTop: 4, padding: '10px 12px', borderRadius: 6, border: '1px solid var(--clr-border, #555)', background: 'var(--clr-surface, #1c1c1f)', color: 'var(--clr-text)', boxSizing: 'border-box' }}
+                >
+                  <option value="Class 1">Class 1</option>
+                  <option value="Class 2">Class 2</option>
+                  <option value="Class 3">Class 3</option>
+                  <option value="Class 4">Class 4</option>
+                  <option value="Class 5">Class 5</option>
+                </select>
+              </label>
+            )}
+
             {error && <p style={{ color: '#f85149', margin: '8px 0', fontSize: '0.85rem' }}>{error}</p>}
-            <div style={{ display: 'flex', gap: 8, marginTop: 12, justifyContent: 'flex-end' }}>
+
+            <div style={{ display: 'flex', gap: 8, marginTop: 14, justifyContent: 'flex-end' }}>
               <button type="button" onClick={() => { setShowLogin(false); setError('') }}
                 style={{ padding: '8px 14px', borderRadius: 6, background: 'transparent', border: '1px solid var(--clr-border, #555)', color: 'var(--clr-text)', cursor: 'pointer' }}>
                 Cancel
               </button>
               <button type="submit" disabled={busy}
                 style={{ padding: '8px 18px', borderRadius: 6, background: '#2ea043', color: '#fff', border: 'none', cursor: busy ? 'not-allowed' : 'pointer', fontWeight: 600 }}>
-                {busy ? 'Logging in…' : 'Log in'}
+                {busy ? 'Please wait…' : (authTab === 'register' ? 'Create Account' : 'Log in')}
               </button>
             </div>
+
+            {authTab === 'login' && (
+              <div style={{ marginTop: 16, paddingTop: 12, borderTop: '1px solid var(--clr-border, #444)' }}>
+                <div style={{ fontSize: '0.78rem', opacity: 0.75, marginBottom: 8 }}>Quick Demo Login:</div>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => quickDemoLogin('teacher', 'password123')}
+                    style={{ flex: 1, padding: '7px 10px', borderRadius: 6, border: '1px solid rgba(232,134,74,0.5)', background: 'var(--clr-accent-soft, rgba(232,134,74,0.18))', color: 'var(--clr-accent, #e8864a)', cursor: 'pointer', fontSize: '0.8rem', fontWeight: 600, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 5 }}
+                  >
+                    <GraduationCap size={14} /> Demo Teacher
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => quickDemoLogin('aarav', 'password123')}
+                    style={{ flex: 1, padding: '7px 10px', borderRadius: 6, border: '1px solid rgba(92,184,122,0.5)', background: 'var(--clr-correct-bg, rgba(92,184,122,0.14))', color: 'var(--clr-correct, #5cb87a)', cursor: 'pointer', fontSize: '0.8rem', fontWeight: 600, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 5 }}
+                  >
+                    <School size={14} /> Demo Student
+                  </button>
+                </div>
+              </div>
+            )}
           </form>
         </div>
       )}
@@ -882,28 +1092,28 @@ function GoalSuccessScorecard({ score, totalQ, sessionGoal, resultsTable, button
   const goalDetails = {
     speed: {
       title: 'Speed Run Achieved!',
-      badge: '⚡ Speed Run',
+      badge: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Zap size={14} /> Speed Run</span>,
       color: 'var(--clr-accent)',
       bgGlow: 'rgba(232, 134, 74, 0.15)',
       bgLight: 'rgba(232, 134, 74, 0.08)',
     },
     perfect: {
       title: 'Perfect Solve Achieved!',
-      badge: '🎯 Perfect Solve',
+      badge: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Target size={14} /> Perfect Solve</span>,
       color: '#ffb300',
       bgGlow: 'rgba(255, 179, 0, 0.15)',
       bgLight: 'rgba(255, 179, 0, 0.08)',
     },
     revision: {
       title: 'Revision Achieved!',
-      badge: '🔄 Revision',
+      badge: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><RotateCcw size={14} /> Revision</span>,
       color: '#d27c3c',
       bgGlow: 'rgba(210, 124, 60, 0.15)',
       bgLight: 'rgba(210, 124, 60, 0.08)',
     }
   }[sessionGoal] || {
     title: 'Goal Achieved!',
-    badge: '🏆 Goal Completed',
+    badge: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Trophy size={14} /> Goal Completed</span>,
     color: 'var(--clr-accent)',
     bgGlow: 'rgba(232, 134, 74, 0.15)',
     bgLight: 'rgba(232, 134, 74, 0.08)',
@@ -9682,7 +9892,9 @@ function Chapter5App({ onBack }) {
     return (
       <div style={{ maxWidth: 760, margin: '0 auto', padding: '1.5rem 1rem', color: 'var(--clr-text)' }}>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 16 }}>
-          <button className="back-button" onClick={onBack}>← Home</button>
+          <button className="back-button" onClick={onBack} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <ArrowLeft size={15} /> Home
+        </button>
           <button className="back-button" style={{ marginLeft: 'auto' }} onClick={resetAll}>Reset progress</button>
         </div>
         <h1 style={{ marginBottom: 4 }}>Chapter 5 — Fractions, Percentages & Standard Form</h1>
@@ -10765,7 +10977,9 @@ function Chapter6App({ onBack }) {
     return (
       <div style={{ maxWidth: 760, margin: '0 auto', padding: '1.5rem 1rem', color: 'var(--clr-text)' }}>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 16 }}>
-          <button className="back-button" onClick={onBack}>← Home</button>
+          <button className="back-button" onClick={onBack} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <ArrowLeft size={15} /> Home
+        </button>
           <button className="back-button" style={{ marginLeft: 'auto' }} onClick={resetAll}>Reset progress</button>
         </div>
         <h1 style={{ marginBottom: 4 }}>Chapter 6 — Equations, Factors and Formulae</h1>
@@ -12441,7 +12655,9 @@ function Chapter7App({ onBack }) {
     return (
       <div style={{ maxWidth: 760, margin: '0 auto', padding: '1.5rem 1rem', color: 'var(--clr-text)' }}>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 16 }}>
-          <button className="back-button" onClick={onBack}>← Home</button>
+          <button className="back-button" onClick={onBack} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <ArrowLeft size={15} /> Home
+        </button>
           <button className="back-button" style={{ marginLeft: 'auto' }} onClick={resetAll}>Reset progress</button>
         </div>
         <h1 style={{ marginBottom: 4 }}>Chapter 7 — Perimeter, Area & Volume</h1>
@@ -13941,7 +14157,9 @@ function Chapter8App({ onBack }) {
     return (
       <div style={{ maxWidth: 760, margin: '0 auto', padding: '1.5rem 1rem', color: 'var(--clr-text)' }}>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 16 }}>
-          <button className="back-button" onClick={onBack}>← Home</button>
+          <button className="back-button" onClick={onBack} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <ArrowLeft size={15} /> Home
+        </button>
           <button className="back-button" style={{ marginLeft: 'auto' }} onClick={resetAll}>Reset progress</button>
         </div>
         <h1 style={{ marginBottom: 4 }}>Chapter 8 — Introduction to Probability</h1>
@@ -15627,7 +15845,9 @@ function Chapter9App({ onBack }) {
     return (
       <div style={{ maxWidth: 760, margin: '0 auto', padding: '1.5rem 1rem', color: 'var(--clr-text)' }}>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 16 }}>
-          <button className="back-button" onClick={onBack}>← Home</button>
+          <button className="back-button" onClick={onBack} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <ArrowLeft size={15} /> Home
+        </button>
           <button className="back-button" style={{ marginLeft: 'auto' }} onClick={resetAll}>Reset progress</button>
         </div>
         <h1 style={{ marginBottom: 4 }}>Chapter 9 — Sequences, Surds & Sets</h1>
@@ -17315,7 +17535,9 @@ function Chapter10App({ onBack }) {
     return (
       <div style={{ maxWidth: 760, margin: '0 auto', padding: '1.5rem 1rem', color: 'var(--clr-text)' }}>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 16 }}>
-          <button className="back-button" onClick={onBack}>← Home</button>
+          <button className="back-button" onClick={onBack} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <ArrowLeft size={15} /> Home
+        </button>
           <button className="back-button" style={{ marginLeft: 'auto' }} onClick={resetAll}>Reset progress</button>
         </div>
         <h1 style={{ marginBottom: 4 }}>Chapter 10 — Straight Lines Sequences, Surds & Sets Quadratic Equations</h1>
@@ -18862,7 +19084,9 @@ function Chapter11App({ onBack }) {
     return (
       <div style={{ maxWidth: 760, margin: '0 auto', padding: '1.5rem 1rem', color: 'var(--clr-text)' }}>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 16 }}>
-          <button className="back-button" onClick={onBack}>← Home</button>
+          <button className="back-button" onClick={onBack} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <ArrowLeft size={15} /> Home
+        </button>
           <button className="back-button" style={{ marginLeft: 'auto' }} onClick={resetAll}>Reset progress</button>
         </div>
         <h1 style={{ marginBottom: 4 }}>Chapter 11 — Straight Lines Sequences, Surds & Sets Quadratic Equations</h1>
@@ -20415,7 +20639,9 @@ function Chapter12App({ onBack }) {
     return (
       <div style={{ maxWidth: 760, margin: '0 auto', padding: '1.5rem 1rem', color: 'var(--clr-text)' }}>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 16 }}>
-          <button className="back-button" onClick={onBack}>← Home</button>
+          <button className="back-button" onClick={onBack} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <ArrowLeft size={15} /> Home
+        </button>
           <button className="back-button" style={{ marginLeft: 'auto' }} onClick={resetAll}>Reset progress</button>
         </div>
         <h1 style={{ marginBottom: 4 }}>Chapter 12 — Straight Lines Sequences, Surds & Sets Quadratic Equations</h1>
@@ -21803,7 +22029,9 @@ function Chapter13App({ onBack }) {
     return (
       <div style={{ maxWidth: 760, margin: '0 auto', padding: '1.5rem 1rem', color: 'var(--clr-text)' }}>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 16 }}>
-          <button className="back-button" onClick={onBack}>← Home</button>
+          <button className="back-button" onClick={onBack} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <ArrowLeft size={15} /> Home
+        </button>
           <button className="back-button" style={{ marginLeft: 'auto' }} onClick={resetAll}>Reset progress</button>
         </div>
         <h1 style={{ marginBottom: 4 }}>Chapter 13 — Straight Lines Sequences, Surds & Sets Quadratic Equations</h1>
@@ -23340,7 +23568,9 @@ function Chapter14App({ onBack }) {
     return (
       <div style={{ maxWidth: 760, margin: '0 auto', padding: '1.5rem 1rem', color: 'var(--clr-text)' }}>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 16 }}>
-          <button className="back-button" onClick={onBack}>← Home</button>
+          <button className="back-button" onClick={onBack} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <ArrowLeft size={15} /> Home
+        </button>
           <button className="back-button" style={{ marginLeft: 'auto' }} onClick={resetAll}>Reset progress</button>
         </div>
         <h1 style={{ marginBottom: 4 }}>Chapter 14 — Further Equations & Inequalities</h1>
@@ -25008,7 +25238,9 @@ function Chapter15App({ onBack }) {
     return (
       <div style={{ maxWidth: 760, margin: '0 auto', padding: '1.5rem 1rem', color: 'var(--clr-text)' }}>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 16 }}>
-          <button className="back-button" onClick={onBack}>← Home</button>
+          <button className="back-button" onClick={onBack} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <ArrowLeft size={15} /> Home
+        </button>
           <button className="back-button" style={{ marginLeft: 'auto' }} onClick={resetAll}>Reset progress</button>
         </div>
         <h1 style={{ marginBottom: 4 }}>Chapter  — Scale Drawings, Bearings & Trigonometry</h1>
@@ -26148,7 +26380,9 @@ function Chapter16App({ onBack }) {
     return (
       <div style={{ maxWidth: 760, margin: '0 auto', padding: '1.5rem 1rem', color: 'var(--clr-text)' }}>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 16 }}>
-          <button className="back-button" onClick={onBack}>← Home</button>
+          <button className="back-button" onClick={onBack} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <ArrowLeft size={15} /> Home
+        </button>
           <button className="back-button" style={{ marginLeft: 'auto' }} onClick={resetAll}>Reset progress</button>
         </div>
         <h1 style={{ marginBottom: 4 }}>Chapter  — Scale Drawings, Bearings & Trigonometry</h1>
@@ -27541,7 +27775,9 @@ function Chapter17App({ onBack }) {
     return (
       <div style={{ maxWidth: 760, margin: '0 auto', padding: '1.5rem 1rem', color: 'var(--clr-text)' }}>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 16 }}>
-          <button className="back-button" onClick={onBack}>← Home</button>
+          <button className="back-button" onClick={onBack} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <ArrowLeft size={15} /> Home
+        </button>
           <button className="back-button" style={{ marginLeft: 'auto' }} onClick={resetAll}>Reset progress</button>
         </div>
         <h1 style={{ marginBottom: 4 }}>Chapter  — Scale Drawings, Bearings & Trigonometry</h1>
@@ -29200,7 +29436,9 @@ function Chapter18App({ onBack }) {
     return (
       <div style={{ maxWidth: 760, margin: '0 auto', padding: '1.5rem 1rem', color: 'var(--clr-text)' }}>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 16 }}>
-          <button className="back-button" onClick={onBack}>← Home</button>
+          <button className="back-button" onClick={onBack} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <ArrowLeft size={15} /> Home
+        </button>
           <button className="back-button" style={{ marginLeft: 'auto' }} onClick={resetAll}>Reset progress</button>
         </div>
         <h1 style={{ marginBottom: 4 }}>Chapter  — Scale Drawings, Bearings & Trigonometry</h1>
@@ -30597,7 +30835,9 @@ function Chapter19App({ onBack }) {
     return (
       <div style={{ maxWidth: 760, margin: '0 auto', padding: '1.5rem 1rem', color: 'var(--clr-text)' }}>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 16 }}>
-          <button className="back-button" onClick={onBack}>← Home</button>
+          <button className="back-button" onClick={onBack} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <ArrowLeft size={15} /> Home
+        </button>
           <button className="back-button" style={{ marginLeft: 'auto' }} onClick={resetAll}>Reset progress</button>
         </div>
         <h1 style={{ marginBottom: 4 }}>Chapter  — Scale Drawings, Bearings & Trigonometry</h1>
@@ -31861,7 +32101,9 @@ function Chapter20App({ onBack }) {
     return (
       <div style={{ maxWidth: 760, margin: '0 auto', padding: '1.5rem 1rem', color: 'var(--clr-text)' }}>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 16 }}>
-          <button className="back-button" onClick={onBack}>← Home</button>
+          <button className="back-button" onClick={onBack} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <ArrowLeft size={15} /> Home
+        </button>
           <button className="back-button" style={{ marginLeft: 'auto' }} onClick={resetAll}>Reset progress</button>
         </div>
         <h1 style={{ marginBottom: 4 }}>Chapter  — Scale Drawings, Bearings & Trigonometry</h1>
@@ -33388,7 +33630,9 @@ function Chapter21App({ onBack }) {
     return (
       <div style={{ maxWidth: 760, margin: '0 auto', padding: '1.5rem 1rem', color: 'var(--clr-text)' }}>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 16 }}>
-          <button className="back-button" onClick={onBack}>← Home</button>
+          <button className="back-button" onClick={onBack} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <ArrowLeft size={15} /> Home
+        </button>
           <button className="back-button" style={{ marginLeft: 'auto' }} onClick={resetAll}>Reset progress</button>
         </div>
         <h1 style={{ marginBottom: 4 }}>Chapter  — Scale Drawings, Bearings & Trigonometry</h1>
@@ -34744,7 +34988,9 @@ function Chapter22App({ onBack }) {
     return (
       <div style={{ maxWidth: 760, margin: '0 auto', padding: '1.5rem 1rem', color: 'var(--clr-text)' }}>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 16 }}>
-          <button className="back-button" onClick={onBack}>← Home</button>
+          <button className="back-button" onClick={onBack} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <ArrowLeft size={15} /> Home
+        </button>
           <button className="back-button" style={{ marginLeft: 'auto' }} onClick={resetAll}>Reset progress</button>
         </div>
         <h1 style={{ marginBottom: 4 }}>Chapter 22 — More Equations, Formulae & Functions</h1>
@@ -36222,7 +36468,9 @@ function Chapter23App({ onBack }) {
     return (
       <div style={{ maxWidth: 760, margin: '0 auto', padding: '1.5rem 1rem', color: 'var(--clr-text)' }}>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 16 }}>
-          <button className="back-button" onClick={onBack}>← Home</button>
+          <button className="back-button" onClick={onBack} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <ArrowLeft size={15} /> Home
+        </button>
           <button className="back-button" style={{ marginLeft: 'auto' }} onClick={resetAll}>Reset progress</button>
         </div>
         <h1 style={{ marginBottom: 4 }}>Chapter 23 — Transformations & Vectors</h1>
@@ -37655,7 +37903,9 @@ function Chapter24App({ onBack }) {
     return (
       <div style={{ maxWidth: 760, margin: '0 auto', padding: '1.5rem 1rem', color: 'var(--clr-text)' }}>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 16 }}>
-          <button className="back-button" onClick={onBack}>← Home</button>
+          <button className="back-button" onClick={onBack} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <ArrowLeft size={15} /> Home
+        </button>
           <button className="back-button" style={{ marginLeft: 'auto' }} onClick={resetAll}>Reset progress</button>
         </div>
         <h1 style={{ marginBottom: 4 }}>Chapter 24 — Probability with Tree & Venn Diagrams</h1>
@@ -38505,7 +38755,9 @@ function Chapter1App({ onBack }) {
     return (
       <div style={{ maxWidth: 760, margin: '0 auto', padding: '1.5rem 1rem', color: 'var(--clr-text)' }}>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 16 }}>
-          <button className="back-button" onClick={onBack}>← Home</button>
+          <button className="back-button" onClick={onBack} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <ArrowLeft size={15} /> Home
+        </button>
           <button className="back-button" style={{ marginLeft: 'auto' }} onClick={resetAll}>Reset progress</button>
         </div>
         <h1 style={{ marginBottom: 4 }}>Chapter 1 — Reviewing Number Concepts</h1>
@@ -39326,7 +39578,9 @@ function Chapter2App({ onBack }) {
     return (
       <div style={{ maxWidth: 760, margin: '0 auto', padding: '1.5rem 1rem', color: 'var(--clr-text)' }}>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 16 }}>
-          <button className="back-button" onClick={onBack}>← Home</button>
+          <button className="back-button" onClick={onBack} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <ArrowLeft size={15} /> Home
+        </button>
           <button className="back-button" style={{ marginLeft: 'auto' }} onClick={resetAll}>Reset progress</button>
         </div>
         <h1 style={{ marginBottom: 4 }}>Chapter 2 — Making Sense of Algebra</h1>
@@ -40122,7 +40376,9 @@ function Chapter3App({ onBack }) {
     return (
       <div style={{ maxWidth: 760, margin: '0 auto', padding: '1.5rem 1rem', color: 'var(--clr-text)' }}>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 16 }}>
-          <button className="back-button" onClick={onBack}>← Home</button>
+          <button className="back-button" onClick={onBack} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <ArrowLeft size={15} /> Home
+        </button>
           <button className="back-button" style={{ marginLeft: 'auto' }} onClick={resetAll}>Reset progress</button>
         </div>
         <h1 style={{ marginBottom: 4 }}>Chapter 3 — Lines, Angles and Shapes</h1>
@@ -40916,7 +41172,9 @@ function Chapter4App({ onBack }) {
     return (
       <div style={{ maxWidth: 760, margin: '0 auto', padding: '1.5rem 1rem', color: 'var(--clr-text)' }}>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 16 }}>
-          <button className="back-button" onClick={onBack}>← Home</button>
+          <button className="back-button" onClick={onBack} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <ArrowLeft size={15} /> Home
+        </button>
           <button className="back-button" style={{ marginLeft: 'auto' }} onClick={resetAll}>Reset progress</button>
         </div>
         <h1 style={{ marginBottom: 4 }}>Chapter 4 — Collecting, Organising and Displaying Data</h1>
@@ -41241,7 +41499,9 @@ function TenthApp({ onBack }) {
   return (
     <div style={{ maxWidth: 980, margin: '0 auto', padding: '1.5rem 1rem', color: 'var(--clr-text)' }}>
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 16 }}>
-        <button className="back-button" onClick={onBack}>← Home</button>
+        <button className="back-button" onClick={onBack} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <ArrowLeft size={15} /> Home
+        </button>
       </div>
       {user && (
         <p style={{ margin: '0 0 12px', fontSize: '1.1rem', opacity: 0.85 }}>
@@ -42800,7 +43060,7 @@ function App() {
     return (
       <div className="app-shell">
         <button className="theme-toggle" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
-          {theme === 'dark' ? '☀️' : '🌙'}
+          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
         </button>
         <div className="card">
           <AuthGate>
@@ -42819,7 +43079,7 @@ function App() {
     return (
       <>
         <button className="theme-toggle" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
-          {theme === 'dark' ? '☀️' : '🌙'}
+          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
         </button>
         <ScaffoldedTablesApp studentName="Student" />
       </>
@@ -42831,7 +43091,7 @@ function App() {
     return (
       <>
         <button className="theme-toggle" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
-          {theme === 'dark' ? '☀️' : '🌙'}
+          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
         </button>
         <ScaffoldedTablesApp studentName="Taittiriya" />
       </>
@@ -42843,7 +43103,7 @@ function App() {
     return (
       <>
         <button className="theme-toggle" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
-          {theme === 'dark' ? '☀️' : '🌙'}
+          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
         </button>
         <LakshyaTablesApp studentName="Lakshya" />
       </>
@@ -42855,7 +43115,7 @@ function App() {
     return (
       <>
         <button className="theme-toggle" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
-          {theme === 'dark' ? '☀️' : '🌙'}
+          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
         </button>
         <JatinTablesApp studentName="Jatin" />
       </>
@@ -42867,7 +43127,7 @@ function App() {
     return (
       <>
         <button className="theme-toggle" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
-          {theme === 'dark' ? '☀️' : '🌙'}
+          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
         </button>
         <YazdanTablesApp studentName="Yazdan" />
       </>
@@ -42879,7 +43139,7 @@ function App() {
     return (
       <>
         <button className="theme-toggle" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
-          {theme === 'dark' ? '☀️' : '🌙'}
+          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
         </button>
         <TatsavitLineApp onBack={() => { window.location.href = withBase('/') }} />
       </>
@@ -42890,7 +43150,7 @@ function App() {
     return (
       <>
         <button className="theme-toggle" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
-          {theme === 'dark' ? '☀️' : '🌙'}
+          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
         </button>
         <div className="app-shell"><div className="card">
           <RiddleApp onBack={() => { window.location.href = withBase('/') }} />
@@ -42904,7 +43164,7 @@ function App() {
     return (
       <>
         <button className="theme-toggle" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
-          {theme === 'dark' ? '☀️' : '🌙'}
+          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
         </button>
         <TatsavitApp onBack={() => { window.location.href = withBase('/') }} />
       </>
@@ -42916,7 +43176,7 @@ function App() {
     return (
       <div className="app-shell">
         <button className="theme-toggle" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
-          {theme === 'dark' ? '☀️' : '🌙'}
+          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
         </button>
         <div className="card">
           <LanguageDashboard onBack={() => { window.location.href = withBase('/') }} />
@@ -42930,7 +43190,7 @@ function App() {
     return (
       <>
         <button className="theme-toggle" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
-          {theme === 'dark' ? '☀️' : '🌙'}
+          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
         </button>
         <AuthGate><TenthApp onBack={() => { window.location.href = withBase('/') }} /></AuthGate>
       </>
@@ -42942,7 +43202,7 @@ function App() {
     return (
       <>
         <button className="theme-toggle" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
-          {theme === 'dark' ? '☀️' : '🌙'}
+          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
         </button>
         <div className="app-shell">
           <div className="card">
@@ -42955,46 +43215,46 @@ function App() {
 
   if (pathname === '/gym') {
     return (<>
-      <button className="theme-toggle" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>{theme === 'dark' ? '☀️' : '🌙'}</button>
+      <button className="theme-toggle" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</button>
       <div className="app-shell"><div className="card">
         <GymApp onBack={() => { window.location.href = withBase('/tenth') }} />
       </div></div>
     </>)
   }
-  if (pathname === '/bridge1') return (<><button className="theme-toggle" onClick={toggleTheme}>{theme === 'dark' ? '☀️' : '🌙'}</button><div className="app-shell"><div className="card"><AuthGate><Bridge1App onBack={() => { window.location.href = withBase('/chapter5') }} /></AuthGate></div></div></>)
-  if (pathname === '/bridge2') return (<><button className="theme-toggle" onClick={toggleTheme}>{theme === 'dark' ? '☀️' : '🌙'}</button><div className="app-shell"><div className="card"><AuthGate><Bridge2App onBack={() => { window.location.href = withBase('/chapter5') }} /></AuthGate></div></div></>)
-  if (pathname === '/bridge3') return (<><button className="theme-toggle" onClick={toggleTheme}>{theme === 'dark' ? '☀️' : '🌙'}</button><div className="app-shell"><div className="card"><AuthGate><Bridge3App onBack={() => { window.location.href = withBase('/chapter5') }} /></AuthGate></div></div></>)
-  if (pathname === '/bridge4') return (<><button className="theme-toggle" onClick={toggleTheme}>{theme === 'dark' ? '☀️' : '🌙'}</button><div className="app-shell"><div className="card"><AuthGate><Bridge4App onBack={() => { window.location.href = withBase('/chapter5') }} /></AuthGate></div></div></>)
-  if (pathname === '/bridge5') return (<><button className="theme-toggle" onClick={toggleTheme}>{theme === 'dark' ? '☀️' : '🌙'}</button><div className="app-shell"><div className="card"><AuthGate><Bridge5App onBack={() => { window.location.href = withBase('/chapter5') }} /></AuthGate></div></div></>)
-  if (pathname === '/bridge6') return (<><button className="theme-toggle" onClick={toggleTheme}>{theme === 'dark' ? '☀️' : '🌙'}</button><div className="app-shell"><div className="card"><AuthGate><Bridge6App onBack={() => { window.location.href = withBase('/chapter5') }} /></AuthGate></div></div></>)
-  if (pathname === '/bridge7') return (<><button className="theme-toggle" onClick={toggleTheme}>{theme === 'dark' ? '☀️' : '🌙'}</button><div className="app-shell"><div className="card"><AuthGate><Bridge7App onBack={() => { window.location.href = withBase('/chapter5') }} /></AuthGate></div></div></>)
-  if (pathname === '/bridge8') return (<><button className="theme-toggle" onClick={toggleTheme}>{theme === 'dark' ? '☀️' : '🌙'}</button><div className="app-shell"><div className="card"><AuthGate><Bridge8App onBack={() => { window.location.href = withBase('/chapter5') }} /></AuthGate></div></div></>)
-  if (pathname === '/bridge9') return (<><button className="theme-toggle" onClick={toggleTheme}>{theme === 'dark' ? '☀️' : '🌙'}</button><div className="app-shell"><div className="card"><AuthGate><Bridge9App onBack={() => { window.location.href = withBase('/chapter5') }} /></AuthGate></div></div></>)
-  if (pathname === '/bridge10') return (<><button className="theme-toggle" onClick={toggleTheme}>{theme === 'dark' ? '☀️' : '🌙'}</button><div className="app-shell"><div className="card"><AuthGate><Bridge10App onBack={() => { window.location.href = withBase('/chapter5') }} /></AuthGate></div></div></>)
-  if (pathname === '/bridge11') return (<><button className="theme-toggle" onClick={toggleTheme}>{theme === 'dark' ? '☀️' : '🌙'}</button><div className="app-shell"><div className="card"><AuthGate><Bridge11App onBack={() => { window.location.href = withBase('/chapter5') }} /></AuthGate></div></div></>)
-  if (pathname === '/bridge12') return (<><button className="theme-toggle" onClick={toggleTheme}>{theme === 'dark' ? '☀️' : '🌙'}</button><div className="app-shell"><div className="card"><AuthGate><Bridge12App onBack={() => { window.location.href = withBase('/chapter5') }} /></AuthGate></div></div></>)
-  if (pathname === '/bridge13') return (<><button className="theme-toggle" onClick={toggleTheme}>{theme === 'dark' ? '☀️' : '🌙'}</button><div className="app-shell"><div className="card"><AuthGate><Bridge13App onBack={() => { window.location.href = withBase('/chapter5') }} /></AuthGate></div></div></>)
-  if (pathname === '/bridge14') return (<><button className="theme-toggle" onClick={toggleTheme}>{theme === 'dark' ? '☀️' : '🌙'}</button><div className="app-shell"><div className="card"><AuthGate><Bridge14App onBack={() => { window.location.href = withBase('/chapter5') }} /></AuthGate></div></div></>)
-  if (pathname === '/bridge15') return (<><button className="theme-toggle" onClick={toggleTheme}>{theme === 'dark' ? '☀️' : '🌙'}</button><div className="app-shell"><div className="card"><AuthGate><Bridge15App onBack={() => { window.location.href = withBase('/chapter5') }} /></AuthGate></div></div></>)
-  if (pathname === '/bridge16') return (<><button className="theme-toggle" onClick={toggleTheme}>{theme === 'dark' ? '☀️' : '🌙'}</button><div className="app-shell"><div className="card"><AuthGate><Bridge16App onBack={() => { window.location.href = withBase('/chapter5') }} /></AuthGate></div></div></>)
-  if (pathname === '/bridge17') return (<><button className="theme-toggle" onClick={toggleTheme}>{theme === 'dark' ? '☀️' : '🌙'}</button><div className="app-shell"><div className="card"><AuthGate><Bridge17App onBack={() => { window.location.href = withBase('/chapter5') }} /></AuthGate></div></div></>)
-  if (pathname === '/bridge18') return (<><button className="theme-toggle" onClick={toggleTheme}>{theme === 'dark' ? '☀️' : '🌙'}</button><div className="app-shell"><div className="card"><AuthGate><Bridge18App onBack={() => { window.location.href = withBase('/chapter5') }} /></AuthGate></div></div></>)
-  if (pathname === '/bridge19') return (<><button className="theme-toggle" onClick={toggleTheme}>{theme === 'dark' ? '☀️' : '🌙'}</button><div className="app-shell"><div className="card"><AuthGate><Bridge19App onBack={() => { window.location.href = withBase('/chapter5') }} /></AuthGate></div></div></>)
-  if (pathname === '/bridge20') return (<><button className="theme-toggle" onClick={toggleTheme}>{theme === 'dark' ? '☀️' : '🌙'}</button><div className="app-shell"><div className="card"><AuthGate><Bridge20App onBack={() => { window.location.href = withBase('/chapter5') }} /></AuthGate></div></div></>)
-  if (pathname === '/bridge21') return (<><button className="theme-toggle" onClick={toggleTheme}>{theme === 'dark' ? '☀️' : '🌙'}</button><div className="app-shell"><div className="card"><AuthGate><Bridge21App onBack={() => { window.location.href = withBase('/chapter5') }} /></AuthGate></div></div></>)
-  if (pathname === '/bridge22') return (<><button className="theme-toggle" onClick={toggleTheme}>{theme === 'dark' ? '☀️' : '🌙'}</button><div className="app-shell"><div className="card"><AuthGate><Bridge22App onBack={() => { window.location.href = withBase('/chapter5') }} /></AuthGate></div></div></>)
-  if (pathname === '/bridge23') return (<><button className="theme-toggle" onClick={toggleTheme}>{theme === 'dark' ? '☀️' : '🌙'}</button><div className="app-shell"><div className="card"><AuthGate><Bridge23App onBack={() => { window.location.href = withBase('/chapter5') }} /></AuthGate></div></div></>)
-  if (pathname === '/bridge24') return (<><button className="theme-toggle" onClick={toggleTheme}>{theme === 'dark' ? '☀️' : '🌙'}</button><div className="app-shell"><div className="card"><AuthGate><Bridge24App onBack={() => { window.location.href = withBase('/chapter5') }} /></AuthGate></div></div></>)
-  if (pathname === '/bridge25') return (<><button className="theme-toggle" onClick={toggleTheme}>{theme === 'dark' ? '☀️' : '🌙'}</button><div className="app-shell"><div className="card"><AuthGate><Bridge25App onBack={() => { window.location.href = withBase('/chapter5') }} /></AuthGate></div></div></>)
-  if (pathname === '/bridge26') return (<><button className="theme-toggle" onClick={toggleTheme}>{theme === 'dark' ? '☀️' : '🌙'}</button><div className="app-shell"><div className="card"><AuthGate><Bridge26App onBack={() => { window.location.href = withBase('/chapter5') }} /></AuthGate></div></div></>)
-  if (pathname === '/bridge27') return (<><button className="theme-toggle" onClick={toggleTheme}>{theme === 'dark' ? '☀️' : '🌙'}</button><div className="app-shell"><div className="card"><AuthGate><Bridge27App onBack={() => { window.location.href = withBase('/chapter5') }} /></AuthGate></div></div></>)
+  if (pathname === '/bridge1') return (<><button className="theme-toggle" onClick={toggleTheme}>{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</button><div className="app-shell"><div className="card"><AuthGate><Bridge1App onBack={() => { window.location.href = withBase('/chapter5') }} /></AuthGate></div></div></>)
+  if (pathname === '/bridge2') return (<><button className="theme-toggle" onClick={toggleTheme}>{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</button><div className="app-shell"><div className="card"><AuthGate><Bridge2App onBack={() => { window.location.href = withBase('/chapter5') }} /></AuthGate></div></div></>)
+  if (pathname === '/bridge3') return (<><button className="theme-toggle" onClick={toggleTheme}>{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</button><div className="app-shell"><div className="card"><AuthGate><Bridge3App onBack={() => { window.location.href = withBase('/chapter5') }} /></AuthGate></div></div></>)
+  if (pathname === '/bridge4') return (<><button className="theme-toggle" onClick={toggleTheme}>{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</button><div className="app-shell"><div className="card"><AuthGate><Bridge4App onBack={() => { window.location.href = withBase('/chapter5') }} /></AuthGate></div></div></>)
+  if (pathname === '/bridge5') return (<><button className="theme-toggle" onClick={toggleTheme}>{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</button><div className="app-shell"><div className="card"><AuthGate><Bridge5App onBack={() => { window.location.href = withBase('/chapter5') }} /></AuthGate></div></div></>)
+  if (pathname === '/bridge6') return (<><button className="theme-toggle" onClick={toggleTheme}>{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</button><div className="app-shell"><div className="card"><AuthGate><Bridge6App onBack={() => { window.location.href = withBase('/chapter5') }} /></AuthGate></div></div></>)
+  if (pathname === '/bridge7') return (<><button className="theme-toggle" onClick={toggleTheme}>{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</button><div className="app-shell"><div className="card"><AuthGate><Bridge7App onBack={() => { window.location.href = withBase('/chapter5') }} /></AuthGate></div></div></>)
+  if (pathname === '/bridge8') return (<><button className="theme-toggle" onClick={toggleTheme}>{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</button><div className="app-shell"><div className="card"><AuthGate><Bridge8App onBack={() => { window.location.href = withBase('/chapter5') }} /></AuthGate></div></div></>)
+  if (pathname === '/bridge9') return (<><button className="theme-toggle" onClick={toggleTheme}>{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</button><div className="app-shell"><div className="card"><AuthGate><Bridge9App onBack={() => { window.location.href = withBase('/chapter5') }} /></AuthGate></div></div></>)
+  if (pathname === '/bridge10') return (<><button className="theme-toggle" onClick={toggleTheme}>{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</button><div className="app-shell"><div className="card"><AuthGate><Bridge10App onBack={() => { window.location.href = withBase('/chapter5') }} /></AuthGate></div></div></>)
+  if (pathname === '/bridge11') return (<><button className="theme-toggle" onClick={toggleTheme}>{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</button><div className="app-shell"><div className="card"><AuthGate><Bridge11App onBack={() => { window.location.href = withBase('/chapter5') }} /></AuthGate></div></div></>)
+  if (pathname === '/bridge12') return (<><button className="theme-toggle" onClick={toggleTheme}>{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</button><div className="app-shell"><div className="card"><AuthGate><Bridge12App onBack={() => { window.location.href = withBase('/chapter5') }} /></AuthGate></div></div></>)
+  if (pathname === '/bridge13') return (<><button className="theme-toggle" onClick={toggleTheme}>{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</button><div className="app-shell"><div className="card"><AuthGate><Bridge13App onBack={() => { window.location.href = withBase('/chapter5') }} /></AuthGate></div></div></>)
+  if (pathname === '/bridge14') return (<><button className="theme-toggle" onClick={toggleTheme}>{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</button><div className="app-shell"><div className="card"><AuthGate><Bridge14App onBack={() => { window.location.href = withBase('/chapter5') }} /></AuthGate></div></div></>)
+  if (pathname === '/bridge15') return (<><button className="theme-toggle" onClick={toggleTheme}>{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</button><div className="app-shell"><div className="card"><AuthGate><Bridge15App onBack={() => { window.location.href = withBase('/chapter5') }} /></AuthGate></div></div></>)
+  if (pathname === '/bridge16') return (<><button className="theme-toggle" onClick={toggleTheme}>{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</button><div className="app-shell"><div className="card"><AuthGate><Bridge16App onBack={() => { window.location.href = withBase('/chapter5') }} /></AuthGate></div></div></>)
+  if (pathname === '/bridge17') return (<><button className="theme-toggle" onClick={toggleTheme}>{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</button><div className="app-shell"><div className="card"><AuthGate><Bridge17App onBack={() => { window.location.href = withBase('/chapter5') }} /></AuthGate></div></div></>)
+  if (pathname === '/bridge18') return (<><button className="theme-toggle" onClick={toggleTheme}>{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</button><div className="app-shell"><div className="card"><AuthGate><Bridge18App onBack={() => { window.location.href = withBase('/chapter5') }} /></AuthGate></div></div></>)
+  if (pathname === '/bridge19') return (<><button className="theme-toggle" onClick={toggleTheme}>{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</button><div className="app-shell"><div className="card"><AuthGate><Bridge19App onBack={() => { window.location.href = withBase('/chapter5') }} /></AuthGate></div></div></>)
+  if (pathname === '/bridge20') return (<><button className="theme-toggle" onClick={toggleTheme}>{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</button><div className="app-shell"><div className="card"><AuthGate><Bridge20App onBack={() => { window.location.href = withBase('/chapter5') }} /></AuthGate></div></div></>)
+  if (pathname === '/bridge21') return (<><button className="theme-toggle" onClick={toggleTheme}>{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</button><div className="app-shell"><div className="card"><AuthGate><Bridge21App onBack={() => { window.location.href = withBase('/chapter5') }} /></AuthGate></div></div></>)
+  if (pathname === '/bridge22') return (<><button className="theme-toggle" onClick={toggleTheme}>{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</button><div className="app-shell"><div className="card"><AuthGate><Bridge22App onBack={() => { window.location.href = withBase('/chapter5') }} /></AuthGate></div></div></>)
+  if (pathname === '/bridge23') return (<><button className="theme-toggle" onClick={toggleTheme}>{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</button><div className="app-shell"><div className="card"><AuthGate><Bridge23App onBack={() => { window.location.href = withBase('/chapter5') }} /></AuthGate></div></div></>)
+  if (pathname === '/bridge24') return (<><button className="theme-toggle" onClick={toggleTheme}>{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</button><div className="app-shell"><div className="card"><AuthGate><Bridge24App onBack={() => { window.location.href = withBase('/chapter5') }} /></AuthGate></div></div></>)
+  if (pathname === '/bridge25') return (<><button className="theme-toggle" onClick={toggleTheme}>{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</button><div className="app-shell"><div className="card"><AuthGate><Bridge25App onBack={() => { window.location.href = withBase('/chapter5') }} /></AuthGate></div></div></>)
+  if (pathname === '/bridge26') return (<><button className="theme-toggle" onClick={toggleTheme}>{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</button><div className="app-shell"><div className="card"><AuthGate><Bridge26App onBack={() => { window.location.href = withBase('/chapter5') }} /></AuthGate></div></div></>)
+  if (pathname === '/bridge27') return (<><button className="theme-toggle" onClick={toggleTheme}>{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</button><div className="app-shell"><div className="card"><AuthGate><Bridge27App onBack={() => { window.location.href = withBase('/chapter5') }} /></AuthGate></div></div></>)
 
   // Route: /linearalgebra → Linear Algebra Module 1 (Interactive Learning)
   if (pathname === '/linearalgebra' || pathname === '/la') {
     return (
       <>
         <button className="theme-toggle" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
-          {theme === 'dark' ? '☀️' : '🌙'}
+          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
         </button>
         <div className="app-shell"><div className="card">
           <LinearAlgebraApp onBack={() => { window.location.href = withBase('/') }} />
@@ -43008,7 +43268,7 @@ function App() {
     return (
       <>
         <button className="theme-toggle" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
-          {theme === 'dark' ? '☀️' : '🌙'}
+          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
         </button>
         <AuthGate><Chapter1App onBack={() => { window.location.href = withBase('/') }} /></AuthGate>
       </>
@@ -43020,7 +43280,7 @@ function App() {
     return (
       <>
         <button className="theme-toggle" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
-          {theme === 'dark' ? '☀️' : '🌙'}
+          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
         </button>
         <AuthGate><Chapter2App onBack={() => { window.location.href = withBase('/') }} /></AuthGate>
       </>
@@ -43032,7 +43292,7 @@ function App() {
     return (
       <>
         <button className="theme-toggle" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
-          {theme === 'dark' ? '☀️' : '🌙'}
+          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
         </button>
         <AuthGate><Chapter3App onBack={() => { window.location.href = withBase('/') }} /></AuthGate>
       </>
@@ -43044,7 +43304,7 @@ function App() {
     return (
       <>
         <button className="theme-toggle" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
-          {theme === 'dark' ? '☀️' : '🌙'}
+          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
         </button>
         <AuthGate><Chapter4App onBack={() => { window.location.href = withBase('/') }} /></AuthGate>
       </>
@@ -43056,7 +43316,7 @@ function App() {
     return (
       <>
         <button className="theme-toggle" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
-          {theme === 'dark' ? '☀️' : '🌙'}
+          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
         </button>
         <AuthGate><Chapter5App onBack={() => { window.location.href = withBase('/') }} /></AuthGate>
       </>
@@ -43068,7 +43328,7 @@ function App() {
     return (
       <>
         <button className="theme-toggle" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
-          {theme === 'dark' ? '☀️' : '🌙'}
+          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
         </button>
         <AuthGate><Chapter6App onBack={() => { window.location.href = withBase('/') }} /></AuthGate>
       </>
@@ -43080,7 +43340,7 @@ function App() {
     return (
       <>
         <button className="theme-toggle" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
-          {theme === 'dark' ? '☀️' : '🌙'}
+          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
         </button>
         <AuthGate><Chapter7App onBack={() => { window.location.href = withBase('/') }} /></AuthGate>
       </>
@@ -43092,7 +43352,7 @@ function App() {
     return (
       <>
         <button className="theme-toggle" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
-          {theme === 'dark' ? '☀️' : '🌙'}
+          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
         </button>
         <AuthGate><Chapter8App onBack={() => { window.location.href = withBase('/') }} /></AuthGate>
       </>
@@ -43104,7 +43364,7 @@ function App() {
     return (
       <>
         <button className="theme-toggle" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
-          {theme === 'dark' ? '☀️' : '🌙'}
+          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
         </button>
         <AuthGate><Chapter9App onBack={() => { window.location.href = withBase('/') }} /></AuthGate>
       </>
@@ -43116,7 +43376,7 @@ function App() {
     return (
       <>
         <button className="theme-toggle" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
-          {theme === 'dark' ? '☀️' : '🌙'}
+          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
         </button>
         <AuthGate><Chapter10App onBack={() => { window.location.href = withBase('/') }} /></AuthGate>
       </>
@@ -43128,7 +43388,7 @@ function App() {
     return (
       <>
         <button className="theme-toggle" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
-          {theme === 'dark' ? '☀️' : '🌙'}
+          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
         </button>
         <AuthGate><Chapter11App onBack={() => { window.location.href = withBase('/') }} /></AuthGate>
       </>
@@ -43140,7 +43400,7 @@ function App() {
     return (
       <>
         <button className="theme-toggle" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
-          {theme === 'dark' ? '☀️' : '🌙'}
+          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
         </button>
         <AuthGate><Chapter12App onBack={() => { window.location.href = withBase('/') }} /></AuthGate>
       </>
@@ -43152,7 +43412,7 @@ function App() {
     return (
       <>
         <button className="theme-toggle" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
-          {theme === 'dark' ? '☀️' : '🌙'}
+          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
         </button>
         <AuthGate><Chapter13App onBack={() => { window.location.href = withBase('/') }} /></AuthGate>
       </>
@@ -43164,7 +43424,7 @@ function App() {
     return (
       <>
         <button className="theme-toggle" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
-          {theme === 'dark' ? '☀️' : '🌙'}
+          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
         </button>
         <AuthGate><Chapter14App onBack={() => { window.location.href = withBase('/') }} /></AuthGate>
       </>
@@ -43176,7 +43436,7 @@ function App() {
     return (
       <>
         <button className="theme-toggle" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
-          {theme === 'dark' ? '☀️' : '🌙'}
+          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
         </button>
         <AuthGate><Chapter15App onBack={() => { window.location.href = withBase('/') }} /></AuthGate>
       </>
@@ -43188,7 +43448,7 @@ function App() {
     return (
       <>
         <button className="theme-toggle" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
-          {theme === 'dark' ? '☀️' : '🌙'}
+          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
         </button>
         <AuthGate><Chapter16App onBack={() => { window.location.href = withBase('/') }} /></AuthGate>
       </>
@@ -43200,7 +43460,7 @@ function App() {
     return (
       <>
         <button className="theme-toggle" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
-          {theme === 'dark' ? '☀️' : '🌙'}
+          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
         </button>
         <AuthGate><Chapter17App onBack={() => { window.location.href = withBase('/') }} /></AuthGate>
       </>
@@ -43212,7 +43472,7 @@ function App() {
     return (
       <>
         <button className="theme-toggle" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
-          {theme === 'dark' ? '☀️' : '🌙'}
+          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
         </button>
         <AuthGate><Chapter18App onBack={() => { window.location.href = withBase('/') }} /></AuthGate>
       </>
@@ -43224,7 +43484,7 @@ function App() {
     return (
       <>
         <button className="theme-toggle" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
-          {theme === 'dark' ? '☀️' : '🌙'}
+          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
         </button>
         <AuthGate><Chapter19App onBack={() => { window.location.href = withBase('/') }} /></AuthGate>
       </>
@@ -43236,7 +43496,7 @@ function App() {
     return (
       <>
         <button className="theme-toggle" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
-          {theme === 'dark' ? '☀️' : '🌙'}
+          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
         </button>
         <AuthGate><Chapter20App onBack={() => { window.location.href = withBase('/') }} /></AuthGate>
       </>
@@ -43248,7 +43508,7 @@ function App() {
     return (
       <>
         <button className="theme-toggle" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
-          {theme === 'dark' ? '☀️' : '🌙'}
+          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
         </button>
         <AuthGate><Chapter21App onBack={() => { window.location.href = withBase('/') }} /></AuthGate>
       </>
@@ -43260,7 +43520,7 @@ function App() {
     return (
       <>
         <button className="theme-toggle" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
-          {theme === 'dark' ? '☀️' : '🌙'}
+          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
         </button>
         <AuthGate><Chapter22App onBack={() => { window.location.href = withBase('/') }} /></AuthGate>
       </>
@@ -43272,7 +43532,7 @@ function App() {
     return (
       <>
         <button className="theme-toggle" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
-          {theme === 'dark' ? '☀️' : '🌙'}
+          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
         </button>
         <AuthGate><Chapter23App onBack={() => { window.location.href = withBase('/') }} /></AuthGate>
       </>
@@ -43284,7 +43544,7 @@ function App() {
     return (
       <>
         <button className="theme-toggle" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
-          {theme === 'dark' ? '☀️' : '🌙'}
+          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
         </button>
         <AuthGate><Chapter24App onBack={() => { window.location.href = withBase('/') }} /></AuthGate>
       </>
@@ -43296,7 +43556,7 @@ function App() {
     return (
       <>
         <button className="theme-toggle" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
-          {theme === 'dark' ? '☀️' : '🌙'}
+          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
         </button>
         <Tatsavit1App onBack={() => { window.location.href = withBase('/') }} />
       </>
@@ -43308,7 +43568,7 @@ function App() {
     return (
       <>
         <button className="theme-toggle" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
-          {theme === 'dark' ? '☀️' : '🌙'}
+          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
         </button>
         <RiyaApp onBack={() => { window.location.href = withBase('/') }} />
       </>
@@ -43341,7 +43601,7 @@ function App() {
     return (
       <>
         <button className="theme-toggle" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
-          {theme === 'dark' ? '☀️' : '🌙'}
+          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
         </button>
         <ProctorPanel />
         <div className="app-shell"><div className="card">
@@ -43354,8 +43614,48 @@ function App() {
           </ProctoredQuiz>
         </div></div>
         <a href={withBase('/proctor')} className="proctor-dashboard-fab" title="Instructor Dashboard — view all proctor sessions">
-          📊 Dashboard
+          <BarChart3 size={16} /> Dashboard
         </a>
+      </>
+    )
+  }
+
+  // Route: /teacher → Teacher Dashboard (classrooms, module assignments & student analytics)
+  if (pathname === '/teacher') {
+    const currentUser = authGetUser()
+    return (
+      <>
+        <button className="theme-toggle" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
+          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+        </button>
+        <TeacherDashboard
+          user={currentUser}
+          onBack={() => { window.location.href = withBase('/?view=puzzles') }}
+          onOpenAuth={() => { window.dispatchEvent(new CustomEvent('pramana:openAuth')) }}
+        />
+      </>
+    )
+  }
+
+  // Route: /classrooms → Student Classrooms & Assigned Modules
+  if (pathname === '/classrooms') {
+    const currentUser = authGetUser()
+    return (
+      <>
+        <button className="theme-toggle" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
+          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+        </button>
+        <div className="app-shell">
+          {currentUser ? (
+            <StudentClassroomsView
+              user={currentUser}
+              onBack={() => { window.location.href = withBase('/?view=puzzles') }}
+              onSelectModule={(modKey) => { window.location.href = withBase(`/?mode=${encodeURIComponent(modKey)}`) }}
+            />
+          ) : (
+            <AuthGate><div /></AuthGate>
+          )}
+        </div>
       </>
     )
   }
@@ -43366,7 +43666,7 @@ function App() {
     return (
       <>
         <button className="theme-toggle" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
-          {theme === 'dark' ? '☀️' : '🌙'}
+          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
         </button>
         <div className="app-shell"><div className="card">
           <ProctorDash onBack={() => { window.location.href = withBase('/') }} />
@@ -43380,7 +43680,7 @@ function App() {
     return (
       <>
         <button className="theme-toggle" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
-          {theme === 'dark' ? '☀️' : '🌙'}
+          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
         </button>
         <PlaygroundApp onBack={() => { window.location.href = withBase('/') }} />
       </>
@@ -43392,7 +43692,7 @@ function App() {
     return (
       <>
         <button className="theme-toggle" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
-          {theme === 'dark' ? '☀️' : '🌙'}
+          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
         </button>
         <BattleApp onBack={() => { window.location.href = withBase('/') }} />
       </>
@@ -43404,7 +43704,7 @@ function App() {
     return (
       <>
         <button className="theme-toggle" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
-          {theme === 'dark' ? '☀️' : '🌙'}
+          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
         </button>
         <SudokuApp onBack={() => { window.location.href = withBase('/') }} />
       </>
@@ -43417,7 +43717,7 @@ function App() {
     return (
       <>
         <button className="theme-toggle" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
-          {theme === 'dark' ? '\u2600\uFE0F' : '\uD83C\uDF19'}
+          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
         </button>
         <LocalCompilerApp onBack={() => { window.location.href = withBase('/') }} />
       </>
@@ -43429,7 +43729,7 @@ function App() {
     return (
       <>
         <button className="theme-toggle" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
-          {theme === 'dark' ? '☀️' : '🌙'}
+          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
         </button>
         <SuperTables1App />
       </>
@@ -43441,7 +43741,7 @@ function App() {
     return (
       <>
         <button className="theme-toggle" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
-          {theme === 'dark' ? '☀️' : '🌙'}
+          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
         </button>
         <div className="app-shell">
           <Vachana onBack={() => { window.location.href = withBase('/') }} />
@@ -43455,7 +43755,7 @@ function App() {
     return (
       <>
         <button className="theme-toggle" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
-          {theme === 'dark' ? '☀️' : '🌙'}
+          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
         </button>
         <SuperTablesApp />
       </>
@@ -44932,7 +45232,7 @@ function App() {
     return (
       <div className="app-shell">
         <button className="theme-toggle" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
-          {theme === 'dark' ? '☀️' : '🌙'}
+          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
         </button>
         <div className="card">
           <div style={{ maxWidth: 640, margin: '0 auto', padding: '1.5rem 1rem', color: 'var(--clr-text)' }}>
@@ -44970,7 +45270,7 @@ function App() {
     return (
       <div className="app-shell">
         <button className="theme-toggle" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
-          {theme === 'dark' ? '☀️' : '🌙'}
+          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
         </button>
         <AnglesLearnPage
           onStartTest={() => setLearningPhase('test')}
@@ -44987,7 +45287,7 @@ function App() {
       return (
         <div className="app-shell">
           <button className="theme-toggle" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
-            {theme === 'dark' ? '☀️' : '🌙'}
+            {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
           </button>
           <div className="card">
             <div style={{ maxWidth: 900, margin: '0 auto', padding: '3rem', textAlign: 'center', color: 'var(--clr-text)' }}>
@@ -45001,7 +45301,7 @@ function App() {
     return (
       <div className="app-shell">
         <button className="theme-toggle" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
-          {theme === 'dark' ? '☀️' : '🌙'}
+          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
         </button>
         <div className="card">
           <div style={{ maxWidth: 900, margin: '0 auto', padding: '1.5rem 1rem', color: 'var(--clr-text)' }}>
@@ -45378,12 +45678,12 @@ function App() {
       {mode === null && showTour && <OnboardingTour onFinish={() => { localStorage.setItem('pramana_tour_seen', 'true'); setShowTour(false) }} mode={mode} />}
       {mode === null && (
         <button className="guide-toggle" onClick={() => setShowTour(true)} title="Take a Tour">
-          🧭 Guide
+          <Compass size={16} /> Guide
         </button>
       )}
       {mode !== null && (
         <button className="theme-toggle" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
-          {theme === 'dark' ? '☀️' : '🌙'}
+          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
         </button>
       )}
       <style>{`
@@ -45614,7 +45914,7 @@ function Home({ onSelect, onBackToLanding, completedTopics = [], goldMastery = [
               borderBottom: '1px solid var(--clr-border)'
             }} onMouseEnter={e => e.target.style.background = 'var(--clr-hover-strong)'}
               onMouseLeave={e => e.target.style.background = 'none'}>
-              <strong style={{ color: 'var(--clr-accent)' }}>ℹ️ About Pramana</strong>
+              <strong style={{ color: 'var(--clr-accent)', display: 'inline-flex', alignItems: 'center', gap: 6 }}><Info size={15} /> About Pramana</strong>
             </button>
             <PmHamburgerItem onOpen={() => { setMenuOpen(false); setPmOpen(true); }} />
             {/* Visual Learning Universe & GeoCraft pinned at top of hamburger menu */}
@@ -45645,7 +45945,7 @@ function Home({ onSelect, onBackToLanding, completedTopics = [], goldMastery = [
               fontFamily: 'var(--font-body)', fontSize: '0.95rem', transition: 'background var(--transition)'
             }} onMouseEnter={e => e.target.style.background = 'var(--clr-hover-strong)'}
               onMouseLeave={e => e.target.style.background = 'none'}>
-              <strong style={{ color: 'var(--clr-accent)' }}>🌍 Real-World</strong>
+              <strong style={{ color: 'var(--clr-accent)', display: 'inline-flex', alignItems: 'center', gap: 6 }}><Globe size={15} /> Real-World</strong>
               <span style={{ display: 'block', fontSize: '0.78rem', color: 'var(--clr-text-soft)', marginTop: '2px' }}>Math pathways through real phenomena</span>
             </button>
             <div style={{ height: '1px', background: 'var(--clr-border)', margin: '4px 0' }} />
@@ -45656,7 +45956,7 @@ function Home({ onSelect, onBackToLanding, completedTopics = [], goldMastery = [
               fontFamily: 'var(--font-body)', fontSize: '0.95rem', transition: 'background var(--transition)'
             }} onMouseEnter={e => e.target.style.background = 'var(--clr-hover-strong)'}
                onMouseLeave={e => e.target.style.background = 'none'}>
-              <strong style={{ color: 'var(--clr-accent)' }}>🎯 Goal Practice</strong>
+              <strong style={{ color: 'var(--clr-accent)', display: 'inline-flex', alignItems: 'center', gap: 6 }}><Target size={15} /> Goal Practice</strong>
               <span style={{ display: 'block', fontSize: '0.78rem', color: 'var(--clr-text-soft)', marginTop: '2px' }}>Practice with targets & limits</span>
             </button>
 
@@ -45666,7 +45966,7 @@ function Home({ onSelect, onBackToLanding, completedTopics = [], goldMastery = [
               fontFamily: 'var(--font-body)', fontSize: '0.95rem', transition: 'background var(--transition)'
             }} onMouseEnter={e => e.target.style.background = 'var(--clr-hover-strong)'}
                onMouseLeave={e => e.target.style.background = 'none'}>
-              <strong style={{ color: 'var(--clr-accent)' }}>🧩 Math Riddles</strong>
+              <strong style={{ color: 'var(--clr-accent)', display: 'inline-flex', alignItems: 'center', gap: 6 }}><Puzzle size={15} /> Math Riddles</strong>
               <span style={{ display: 'block', fontSize: '0.78rem', color: 'var(--clr-text-soft)', marginTop: '2px' }}>Find the hidden rule & solve puzzles!</span>
             </button>
 
@@ -45701,7 +46001,7 @@ function Home({ onSelect, onBackToLanding, completedTopics = [], goldMastery = [
               fontFamily: 'var(--font-body)', fontSize: '0.95rem', transition: 'background var(--transition)'
             }} onMouseEnter={e => e.target.style.background = 'var(--clr-hover-strong)'}
               onMouseLeave={e => e.target.style.background = 'none'}>
-              <strong style={{ color: 'var(--clr-accent)' }}>{'\uD83D\uDC7E'} Hall of Silly Mistakes</strong>
+              <strong style={{ color: 'var(--clr-accent)', display: 'inline-flex', alignItems: 'center', gap: 6 }}><Ghost size={15} /> Hall of Silly Mistakes</strong>
               <span style={{ display: 'block', fontSize: '0.78rem', color: 'var(--clr-text-soft)', marginTop: '2px' }}>Review your misconception monsters</span>
             </button>
             </div>}
@@ -45725,6 +46025,11 @@ function Home({ onSelect, onBackToLanding, completedTopics = [], goldMastery = [
           </div>
         </>
       )}
+      {!search && !isGoalSelection && (() => {
+        const currentUser = authGetUser();
+        if (!currentUser || currentUser.role === 'teacher' || currentUser.role === 'admin') return null;
+        return <StudentClassroomsView compact user={currentUser} onSelectModule={onSelect} />;
+      })()}
       {!search && !isGoalSelection && <PmQuestBanner onSelect={onSelect} />}
       {!search && !isGoalSelection && (
         <DailyWarmupCard completedTopics={completedTopics} apiBase={API} onSelectTopic={onSelect} />
@@ -48056,9 +48361,9 @@ function GKApp({ onBack, markTopicCompleted, isGoalMode = false }) {
           <p className="welcome-text" style={{ marginTop: '14px', fontSize: '0.92rem', fontWeight: 700, marginBottom: '6px' }}>Practice Goal:</p>
                   <div className="checkbox-group" style={{ marginBottom: '12px' }}>
                     {[
-                                            { key: 'speed', label: '⚡ Speed Run' },
-                      { key: 'perfect', label: '🎯 Perfect Solve' },
-                      { key: 'revision', label: '🔄 Revision' }
+                                            { key: 'speed', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Zap size={14} /> Speed Run</span> },
+                      { key: 'perfect', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Target size={14} /> Perfect Solve</span> },
+                      { key: 'revision', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><RotateCcw size={14} /> Revision</span> }
                     ].map(g => (
                       <label key={g.key} className={`checkbox-pill${sessionGoal === g.key ? ' active' : ''}`}
                         style={sessionGoal === g.key ? (
@@ -52358,9 +52663,9 @@ const fetchQuestion = async () => {
           <p className="welcome-text" style={{ marginTop: '14px', fontSize: '0.92rem', fontWeight: 700, marginBottom: '6px' }}>Practice Goal:</p>
                   <div className="checkbox-group" style={{ marginBottom: '12px' }}>
                     {[
-                                            { key: 'speed', label: '⚡ Speed Run' },
-                      { key: 'perfect', label: '🎯 Perfect Solve' },
-                      { key: 'revision', label: '🔄 Revision' }
+                                            { key: 'speed', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Zap size={14} /> Speed Run</span> },
+                      { key: 'perfect', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Target size={14} /> Perfect Solve</span> },
+                      { key: 'revision', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><RotateCcw size={14} /> Revision</span> }
                     ].map(g => (
                       <label key={g.key} className={`checkbox-pill${sessionGoal === g.key ? ' active' : ''}`}
                         style={sessionGoal === g.key ? (
@@ -52695,9 +53000,9 @@ const fetchQuestion = async (selectedDifficulty = difficulty) => {
           <p className="welcome-text" style={{ marginTop: '14px', fontSize: '0.92rem', fontWeight: 700, marginBottom: '6px' }}>Practice Goal:</p>
                   <div className="checkbox-group" style={{ marginBottom: '12px' }}>
                     {[
-                                            { key: 'speed', label: '⚡ Speed Run' },
-                      { key: 'perfect', label: '🎯 Perfect Solve' },
-                      { key: 'revision', label: '🔄 Revision' }
+                                            { key: 'speed', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Zap size={14} /> Speed Run</span> },
+                      { key: 'perfect', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Target size={14} /> Perfect Solve</span> },
+                      { key: 'revision', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><RotateCcw size={14} /> Revision</span> }
                     ].map(g => (
                       <label key={g.key} className={`checkbox-pill${sessionGoal === g.key ? ' active' : ''}`}
                         style={sessionGoal === g.key ? (
@@ -53891,9 +54196,9 @@ function MultiplyApp({ onBack, completedTopics = [], goldMastery = [], markTopic
           <p className="welcome-text" style={{ marginTop: '14px', fontSize: '0.92rem', fontWeight: 700, marginBottom: '6px' }}>Practice Goal:</p>
                   <div className="checkbox-group" style={{ marginBottom: '12px' }}>
                     {[
-                                            { key: 'speed', label: '⚡ Speed Run' },
-                      { key: 'perfect', label: '🎯 Perfect Solve' },
-                      { key: 'revision', label: '🔄 Revision' }
+                                            { key: 'speed', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Zap size={14} /> Speed Run</span> },
+                      { key: 'perfect', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Target size={14} /> Perfect Solve</span> },
+                      { key: 'revision', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><RotateCcw size={14} /> Revision</span> }
                     ].map(g => (
                       <label key={g.key} className={`checkbox-pill${sessionGoal === g.key ? ' active' : ''}`}
                         style={sessionGoal === g.key ? (
@@ -54306,9 +54611,9 @@ const loadQuestion = async (excludeIds) => {
           <p className="welcome-text" style={{ marginTop: '14px', fontSize: '0.92rem', fontWeight: 700, marginBottom: '6px' }}>Practice Goal:</p>
                   <div className="checkbox-group" style={{ marginBottom: '12px' }}>
                     {[
-                                            { key: 'speed', label: '⚡ Speed Run' },
-                      { key: 'perfect', label: '🎯 Perfect Solve' },
-                      { key: 'revision', label: '🔄 Revision' }
+                                            { key: 'speed', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Zap size={14} /> Speed Run</span> },
+                      { key: 'perfect', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Target size={14} /> Perfect Solve</span> },
+                      { key: 'revision', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><RotateCcw size={14} /> Revision</span> }
                     ].map(g => (
                       <label key={g.key} className={`checkbox-pill${sessionGoal === g.key ? ' active' : ''}`}
                         style={sessionGoal === g.key ? (
@@ -58113,9 +58418,9 @@ const loadQuestion = async () => {
           <p className="welcome-text" style={{ marginTop: '14px', fontSize: '0.92rem', fontWeight: 700, marginBottom: '6px' }}>Practice Goal:</p>
                   <div className="checkbox-group" style={{ marginBottom: '12px' }}>
                     {[
-                                            { key: 'speed', label: '⚡ Speed Run' },
-                      { key: 'perfect', label: '🎯 Perfect Solve' },
-                      { key: 'revision', label: '🔄 Revision' }
+                                            { key: 'speed', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Zap size={14} /> Speed Run</span> },
+                      { key: 'perfect', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Target size={14} /> Perfect Solve</span> },
+                      { key: 'revision', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><RotateCcw size={14} /> Revision</span> }
                     ].map(g => (
                       <label key={g.key} className={`checkbox-pill${sessionGoal === g.key ? ' active' : ''}`}
                         style={sessionGoal === g.key ? (
@@ -59102,9 +59407,9 @@ const loadQuestion = async () => {
           <p className="welcome-text" style={{ marginTop: '14px', fontSize: '0.92rem', fontWeight: 700, marginBottom: '6px' }}>Practice Goal:</p>
                   <div className="checkbox-group" style={{ marginBottom: '12px' }}>
                     {[
-                                            { key: 'speed', label: '⚡ Speed Run' },
-                      { key: 'perfect', label: '🎯 Perfect Solve' },
-                      { key: 'revision', label: '🔄 Revision' }
+                                            { key: 'speed', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Zap size={14} /> Speed Run</span> },
+                      { key: 'perfect', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Target size={14} /> Perfect Solve</span> },
+                      { key: 'revision', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><RotateCcw size={14} /> Revision</span> }
                     ].map(g => (
                       <label key={g.key} className={`checkbox-pill${sessionGoal === g.key ? ' active' : ''}`}
                         style={sessionGoal === g.key ? (
@@ -59331,9 +59636,9 @@ const loadQuestion = async () => {
           <p className="welcome-text" style={{ marginTop: '14px', fontSize: '0.92rem', fontWeight: 700, marginBottom: '6px' }}>Practice Goal:</p>
                   <div className="checkbox-group" style={{ marginBottom: '12px' }}>
                     {[
-                                            { key: 'speed', label: '⚡ Speed Run' },
-                      { key: 'perfect', label: '🎯 Perfect Solve' },
-                      { key: 'revision', label: '🔄 Revision' }
+                                            { key: 'speed', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Zap size={14} /> Speed Run</span> },
+                      { key: 'perfect', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Target size={14} /> Perfect Solve</span> },
+                      { key: 'revision', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><RotateCcw size={14} /> Revision</span> }
                     ].map(g => (
                       <label key={g.key} className={`checkbox-pill${sessionGoal === g.key ? ' active' : ''}`}
                         style={sessionGoal === g.key ? (
@@ -59586,9 +59891,9 @@ const loadQuestion = async () => {
           <p className="welcome-text" style={{ marginTop: '14px', fontSize: '0.92rem', fontWeight: 700, marginBottom: '6px' }}>Practice Goal:</p>
                   <div className="checkbox-group" style={{ marginBottom: '12px' }}>
                     {[
-                                            { key: 'speed', label: '⚡ Speed Run' },
-                      { key: 'perfect', label: '🎯 Perfect Solve' },
-                      { key: 'revision', label: '🔄 Revision' }
+                                            { key: 'speed', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Zap size={14} /> Speed Run</span> },
+                      { key: 'perfect', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Target size={14} /> Perfect Solve</span> },
+                      { key: 'revision', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><RotateCcw size={14} /> Revision</span> }
                     ].map(g => (
                       <label key={g.key} className={`checkbox-pill${sessionGoal === g.key ? ' active' : ''}`}
                         style={sessionGoal === g.key ? (
@@ -60885,9 +61190,9 @@ const loadQuestion = async () => {
           <p className="welcome-text" style={{ marginTop: '14px', fontSize: '0.92rem', fontWeight: 700, marginBottom: '6px' }}>Practice Goal:</p>
                   <div className="checkbox-group" style={{ marginBottom: '12px' }}>
                     {[
-                                            { key: 'speed', label: '⚡ Speed Run' },
-                      { key: 'perfect', label: '🎯 Perfect Solve' },
-                      { key: 'revision', label: '🔄 Revision' }
+                                            { key: 'speed', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Zap size={14} /> Speed Run</span> },
+                      { key: 'perfect', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Target size={14} /> Perfect Solve</span> },
+                      { key: 'revision', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><RotateCcw size={14} /> Revision</span> }
                     ].map(g => (
                       <label key={g.key} className={`checkbox-pill${sessionGoal === g.key ? ' active' : ''}`}
                         style={sessionGoal === g.key ? (
@@ -61211,9 +61516,9 @@ const loadQuestion = async () => {
           <p className="welcome-text" style={{ marginTop: '14px', fontSize: '0.92rem', fontWeight: 700, marginBottom: '6px' }}>Practice Goal:</p>
                   <div className="checkbox-group" style={{ marginBottom: '12px' }}>
                     {[
-                                            { key: 'speed', label: '⚡ Speed Run' },
-                      { key: 'perfect', label: '🎯 Perfect Solve' },
-                      { key: 'revision', label: '🔄 Revision' }
+                                            { key: 'speed', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Zap size={14} /> Speed Run</span> },
+                      { key: 'perfect', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Target size={14} /> Perfect Solve</span> },
+                      { key: 'revision', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><RotateCcw size={14} /> Revision</span> }
                     ].map(g => (
                       <label key={g.key} className={`checkbox-pill${sessionGoal === g.key ? ' active' : ''}`}
                         style={sessionGoal === g.key ? (
@@ -61754,9 +62059,9 @@ const loadQuestion = async () => {
           <p className="welcome-text" style={{ marginTop: '14px', fontSize: '0.92rem', fontWeight: 700, marginBottom: '6px' }}>Practice Goal:</p>
                   <div className="checkbox-group" style={{ marginBottom: '12px' }}>
                     {[
-                                            { key: 'speed', label: '⚡ Speed Run' },
-                      { key: 'perfect', label: '🎯 Perfect Solve' },
-                      { key: 'revision', label: '🔄 Revision' }
+                                            { key: 'speed', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Zap size={14} /> Speed Run</span> },
+                      { key: 'perfect', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Target size={14} /> Perfect Solve</span> },
+                      { key: 'revision', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><RotateCcw size={14} /> Revision</span> }
                     ].map(g => (
                       <label key={g.key} className={`checkbox-pill${sessionGoal === g.key ? ' active' : ''}`}
                         style={sessionGoal === g.key ? (
@@ -62217,9 +62522,9 @@ function TwinHuntApp({ onBack, isGoalMode = false }) {
           <p className="welcome-text" style={{ marginTop: '14px', fontSize: '0.92rem', fontWeight: 700, marginBottom: '6px' }}>Practice Goal:</p>
                   <div className="checkbox-group" style={{ marginBottom: '12px' }}>
                     {[
-                                            { key: 'speed', label: '⚡ Speed Run' },
-                      { key: 'perfect', label: '🎯 Perfect Solve' },
-                      { key: 'revision', label: '🔄 Revision' }
+                                            { key: 'speed', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Zap size={14} /> Speed Run</span> },
+                      { key: 'perfect', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Target size={14} /> Perfect Solve</span> },
+                      { key: 'revision', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><RotateCcw size={14} /> Revision</span> }
                     ].map(g => (
                       <label key={g.key} className={`checkbox-pill${sessionGoal === g.key ? ' active' : ''}`}
                         style={sessionGoal === g.key ? (
@@ -62576,9 +62881,9 @@ const fetchQuestion = async (step) => {
           <p className="welcome-text" style={{ marginTop: '14px', fontSize: '0.92rem', fontWeight: 700, marginBottom: '6px' }}>Practice Goal:</p>
                   <div className="checkbox-group" style={{ marginBottom: '12px' }}>
                     {[
-                                            { key: 'speed', label: '⚡ Speed Run' },
-                      { key: 'perfect', label: '🎯 Perfect Solve' },
-                      { key: 'revision', label: '🔄 Revision' }
+                                            { key: 'speed', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Zap size={14} /> Speed Run</span> },
+                      { key: 'perfect', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Target size={14} /> Perfect Solve</span> },
+                      { key: 'revision', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><RotateCcw size={14} /> Revision</span> }
                     ].map(g => (
                       <label key={g.key} className={`checkbox-pill${sessionGoal === g.key ? ' active' : ''}`}
                         style={sessionGoal === g.key ? (
@@ -62907,9 +63212,9 @@ const loadQuestion = async () => {
           <p className="welcome-text" style={{ marginTop: '14px', fontSize: '0.92rem', fontWeight: 700, marginBottom: '6px' }}>Practice Goal:</p>
                   <div className="checkbox-group" style={{ marginBottom: '12px' }}>
                     {[
-                                            { key: 'speed', label: '⚡ Speed Run' },
-                      { key: 'perfect', label: '🎯 Perfect Solve' },
-                      { key: 'revision', label: '🔄 Revision' }
+                                            { key: 'speed', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Zap size={14} /> Speed Run</span> },
+                      { key: 'perfect', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Target size={14} /> Perfect Solve</span> },
+                      { key: 'revision', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><RotateCcw size={14} /> Revision</span> }
                     ].map(g => (
                       <label key={g.key} className={`checkbox-pill${sessionGoal === g.key ? ' active' : ''}`}
                         style={sessionGoal === g.key ? (
@@ -63231,9 +63536,9 @@ const loadQuestion = async () => {
           <p className="welcome-text" style={{ marginTop: '14px', fontSize: '0.92rem', fontWeight: 700, marginBottom: '6px' }}>Practice Goal:</p>
                   <div className="checkbox-group" style={{ marginBottom: '12px' }}>
                     {[
-                                            { key: 'speed', label: '⚡ Speed Run' },
-                      { key: 'perfect', label: '🎯 Perfect Solve' },
-                      { key: 'revision', label: '🔄 Revision' }
+                                            { key: 'speed', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Zap size={14} /> Speed Run</span> },
+                      { key: 'perfect', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Target size={14} /> Perfect Solve</span> },
+                      { key: 'revision', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><RotateCcw size={14} /> Revision</span> }
                     ].map(g => (
                       <label key={g.key} className={`checkbox-pill${sessionGoal === g.key ? ' active' : ''}`}
                         style={sessionGoal === g.key ? (
@@ -63586,9 +63891,9 @@ const loadQuestion = async () => {
           <p className="welcome-text" style={{ marginTop: '14px', fontSize: '0.92rem', fontWeight: 700, marginBottom: '6px' }}>Practice Goal:</p>
                   <div className="checkbox-group" style={{ marginBottom: '12px' }}>
                     {[
-                                            { key: 'speed', label: '⚡ Speed Run' },
-                      { key: 'perfect', label: '🎯 Perfect Solve' },
-                      { key: 'revision', label: '🔄 Revision' }
+                                            { key: 'speed', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Zap size={14} /> Speed Run</span> },
+                      { key: 'perfect', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Target size={14} /> Perfect Solve</span> },
+                      { key: 'revision', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><RotateCcw size={14} /> Revision</span> }
                     ].map(g => (
                       <label key={g.key} className={`checkbox-pill${sessionGoal === g.key ? ' active' : ''}`}
                         style={sessionGoal === g.key ? (
@@ -63907,9 +64212,9 @@ const loadQuestion = async () => {
           <p className="welcome-text" style={{ marginTop: '14px', fontSize: '0.92rem', fontWeight: 700, marginBottom: '6px' }}>Practice Goal:</p>
                   <div className="checkbox-group" style={{ marginBottom: '12px' }}>
                     {[
-                                            { key: 'speed', label: '⚡ Speed Run' },
-                      { key: 'perfect', label: '🎯 Perfect Solve' },
-                      { key: 'revision', label: '🔄 Revision' }
+                                            { key: 'speed', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Zap size={14} /> Speed Run</span> },
+                      { key: 'perfect', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Target size={14} /> Perfect Solve</span> },
+                      { key: 'revision', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><RotateCcw size={14} /> Revision</span> }
                     ].map(g => (
                       <label key={g.key} className={`checkbox-pill${sessionGoal === g.key ? ' active' : ''}`}
                         style={sessionGoal === g.key ? (
@@ -64257,9 +64562,9 @@ const loadQuestion = async () => {
           <p className="welcome-text" style={{ marginTop: '14px', fontSize: '0.92rem', fontWeight: 700, marginBottom: '6px' }}>Practice Goal:</p>
                   <div className="checkbox-group" style={{ marginBottom: '12px' }}>
                     {[
-                                            { key: 'speed', label: '⚡ Speed Run' },
-                      { key: 'perfect', label: '🎯 Perfect Solve' },
-                      { key: 'revision', label: '🔄 Revision' }
+                                            { key: 'speed', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Zap size={14} /> Speed Run</span> },
+                      { key: 'perfect', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Target size={14} /> Perfect Solve</span> },
+                      { key: 'revision', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><RotateCcw size={14} /> Revision</span> }
                     ].map(g => (
                       <label key={g.key} className={`checkbox-pill${sessionGoal === g.key ? ' active' : ''}`}
                         style={sessionGoal === g.key ? (
@@ -64557,9 +64862,9 @@ const loadQuestion = async () => {
           <p className="welcome-text" style={{ marginTop: '14px', fontSize: '0.92rem', fontWeight: 700, marginBottom: '6px' }}>Practice Goal:</p>
                   <div className="checkbox-group" style={{ marginBottom: '12px' }}>
                     {[
-                                            { key: 'speed', label: '⚡ Speed Run' },
-                      { key: 'perfect', label: '🎯 Perfect Solve' },
-                      { key: 'revision', label: '🔄 Revision' }
+                                            { key: 'speed', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Zap size={14} /> Speed Run</span> },
+                      { key: 'perfect', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Target size={14} /> Perfect Solve</span> },
+                      { key: 'revision', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><RotateCcw size={14} /> Revision</span> }
                     ].map(g => (
                       <label key={g.key} className={`checkbox-pill${sessionGoal === g.key ? ' active' : ''}`}
                         style={sessionGoal === g.key ? (
@@ -64862,9 +65167,9 @@ const loadQuestion = async () => {
           <p className="welcome-text" style={{ marginTop: '14px', fontSize: '0.92rem', fontWeight: 700, marginBottom: '6px' }}>Practice Goal:</p>
                   <div className="checkbox-group" style={{ marginBottom: '12px' }}>
                     {[
-                                            { key: 'speed', label: '⚡ Speed Run' },
-                      { key: 'perfect', label: '🎯 Perfect Solve' },
-                      { key: 'revision', label: '🔄 Revision' }
+                                            { key: 'speed', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Zap size={14} /> Speed Run</span> },
+                      { key: 'perfect', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Target size={14} /> Perfect Solve</span> },
+                      { key: 'revision', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><RotateCcw size={14} /> Revision</span> }
                     ].map(g => (
                       <label key={g.key} className={`checkbox-pill${sessionGoal === g.key ? ' active' : ''}`}
                         style={sessionGoal === g.key ? (
@@ -66174,9 +66479,9 @@ const startQuiz = async () => {
           <p className="welcome-text" style={{ marginTop: '14px', fontSize: '0.92rem', fontWeight: 700, marginBottom: '6px' }}>Practice Goal:</p>
                   <div className="checkbox-group" style={{ marginBottom: '8px' }}>
                     {[
-                                            { key: 'speed',    label: '⚡ Speed Run' },
-                      { key: 'perfect',  label: '🎯 Perfect Solve' },
-                      { key: 'revision', label: '🔄 Revision' },
+                                            { key: 'speed',    label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Zap size={14} /> Speed Run</span> },
+                      { key: 'perfect',  label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Target size={14} /> Perfect Solve</span> },
+                      { key: 'revision', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><RotateCcw size={14} /> Revision</span> },
                     ].map(g => (
                       <label key={g.key} className={`checkbox-pill${sessionGoal === g.key ? ' active' : ''}`}
                         style={sessionGoal === g.key ? (
@@ -66523,7 +66828,7 @@ function IntervalSchedulingApp() {
   return (
     <>
       <button className="theme-toggle" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
-        {theme === 'dark' ? '☀️' : '🌙'}
+        {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
       </button>
       <div className="app-shell">
         <div className="card is-wide">
@@ -66811,7 +67116,7 @@ function ExtendedEuclidApp() {
   return (
     <>
       <button className="theme-toggle" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
-        {theme === 'dark' ? '☀️' : '🌙'}
+        {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
       </button>
       <div className="app-shell">
         <div className="card is-wide">
@@ -69287,10 +69592,14 @@ export function QuizLayout({ title, subtitle, onBack, children, timer, sessionGo
           fontSize: '1rem',
           minWidth: 56,
           textAlign: 'center',
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 4,
           transition: 'color 0.3s, background 0.3s',
           animation: urgent ? 'timerPulse 0.5s ease-in-out infinite alternate' : 'none',
         }}>
-          ⚡ {left}s
+          <Zap size={15} /> {left}s
         </div>
       )
     }
@@ -69302,18 +69611,19 @@ export function QuizLayout({ title, subtitle, onBack, children, timer, sessionGo
   const goalBadge = (() => {
     if (!sessionGoal || sessionGoal === 'standard') return null
     const cfg = {
-      speed:    { label: '⚡ Speed Run',     bg: 'rgba(255,179,0,0.18)', border: '#ffb300', color: '#ffb300' },
-      perfect:  { label: '🎯 Perfect Solve', bg: 'rgba(244,67,54,0.18)', border: '#f44336', color: '#f44336' },
-      revision: { label: '🔄 Revision',      bg: 'rgba(33,150,243,0.18)', border: '#2196f3', color: '#2196f3' },
+      speed:    { label: 'Speed Run',     Icon: Zap,       bg: 'rgba(255,179,0,0.18)', border: '#ffb300', color: '#ffb300' },
+      perfect:  { label: 'Perfect Solve', Icon: Target,    bg: 'rgba(244,67,54,0.18)', border: '#f44336', color: '#f44336' },
+      revision: { label: 'Revision',      Icon: RotateCcw, bg: 'rgba(33,150,243,0.18)', border: '#2196f3', color: '#2196f3' },
     }[sessionGoal]
     if (!cfg) return null
+    const GoalIcon = cfg.Icon
     return (
       <div style={{
-        display: 'inline-flex', alignItems: 'center', gap: 4,
+        display: 'inline-flex', alignItems: 'center', gap: 5,
         padding: '2px 10px', borderRadius: 20, fontSize: '0.78rem', fontWeight: 600,
         background: cfg.bg, border: `1.5px solid ${cfg.border}`, color: cfg.color,
       }}>
-        {cfg.label}
+        <GoalIcon size={13} /> {cfg.label}
       </div>
     )
   })()
@@ -69330,7 +69640,9 @@ export function QuizLayout({ title, subtitle, onBack, children, timer, sessionGo
   return (
     <>
       <div className="header-row">
-        <button className="back-button" onClick={onBack}>← Home</button>
+        <button className="back-button" onClick={onBack} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <ArrowLeft size={15} /> Home
+        </button>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           {goalBadge}
           {timerDisplay}
@@ -70116,7 +70428,9 @@ function ProgressTrackerApp({ onBack }) {
   return (
     <>
       <div className="header-row">
-        <button className="back-button" onClick={onBack}>← Home</button>
+        <button className="back-button" onClick={onBack} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <ArrowLeft size={15} /> Home
+        </button>
       </div>
       <h1>Track Progress</h1>
 
