@@ -45509,7 +45509,6 @@ function Home({ onSelect, onBackToLanding, completedTopics = [], goldMastery = [
 
   const hamburgerApps = [
     ...featuredApps,
-    { key: 'curiosity', name: 'Curiosity Mode', subtitle: 'Explore "What if" variations', color: 'pink' },
   ]
 
   const regularApps = TILES
@@ -45685,15 +45684,6 @@ function Home({ onSelect, onBackToLanding, completedTopics = [], goldMastery = [
 
             <div style={{ height: '1px', background: 'var(--clr-border)', margin: '4px 0' }} />
 
-            <button onClick={() => { setMenuOpen(false); window.location.href = withBase('/playground'); }} style={{
-              display: 'block', width: '100%', textAlign: 'left', padding: '10px 16px',
-              background: 'none', border: 'none', cursor: 'pointer', color: 'var(--clr-text)',
-              fontFamily: 'var(--font-body)', fontSize: '0.95rem', transition: 'background var(--transition)'
-            }} onMouseEnter={e => e.target.style.background = 'var(--clr-hover-strong)'}
-               onMouseLeave={e => e.target.style.background = 'none'}>
-              <strong style={{ color: 'var(--clr-accent)' }}>💻 Code Playground</strong>
-              <span style={{ display: 'block', fontSize: '0.78rem', color: 'var(--clr-text-soft)', marginTop: '2px' }}>Run code in 50+ languages</span>
-            </button>
 
             <button onClick={() => { setMenuOpen(false); onSelect('language'); }} style={{
               display: 'block', width: '100%', textAlign: 'left', padding: '10px 16px',
@@ -45734,22 +45724,6 @@ function Home({ onSelect, onBackToLanding, completedTopics = [], goldMastery = [
             </button>
           </div>
         </>
-      )}
-      {!search && !isGoalSelection && (
-        <div className="journey-banner-row">
-          <button className="journey-banner-btn" onClick={() => onSelect('learning_journey')}>
-            <div className="journey-banner-content">
-              <div className="journey-banner-header">
-                <span>⭐</span>
-                <h3 className="journey-banner-title">Guided Learning Journey</h3>
-              </div>
-              <p className="journey-banner-subtitle">
-                Embark on a structured, sequential math learning path with checkpoints.
-              </p>
-            </div>
-            <div className="journey-banner-arrow">➔</div>
-          </button>
-        </div>
       )}
       {!search && !isGoalSelection && <PmQuestBanner onSelect={onSelect} />}
       {!search && !isGoalSelection && (
