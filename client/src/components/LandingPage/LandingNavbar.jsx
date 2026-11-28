@@ -3,10 +3,6 @@ import { useAccessibility } from '../../lib/AccessibilityProvider';
 import {
   Home,
   LayoutGrid,
-  Layers,
-  Tv,
-  Zap,
-  BookOpen,
   Sun,
   Moon,
   Settings,
@@ -117,46 +113,6 @@ export default function LandingNavbar({
                 <span>All Puzzles</span>
               </button>
             </li>
-            <li>
-              <button
-                type="button"
-                className="landing-nav-link-btn"
-                onClick={() => handleNavClick('showcase')}
-              >
-                <Layers size={16} />
-                <span>Showcase</span>
-              </button>
-            </li>
-            <li>
-              <button
-                type="button"
-                className="landing-nav-link-btn"
-                onClick={() => handleNavClick('demo')}
-              >
-                <Tv size={16} />
-                <span>Live Demo</span>
-              </button>
-            </li>
-            <li>
-              <button
-                type="button"
-                className="landing-nav-link-btn"
-                onClick={() => handleNavClick('features')}
-              >
-                <Zap size={16} />
-                <span>Features</span>
-              </button>
-            </li>
-            <li>
-              <button
-                type="button"
-                className="landing-nav-link-btn"
-                onClick={() => handleNavClick('curriculum')}
-              >
-                <BookOpen size={16} />
-                <span>Curriculum</span>
-              </button>
-            </li>
           </ul>
         </nav>
 
@@ -220,39 +176,7 @@ export default function LandingNavbar({
           onClick={() => handleNavClick('puzzles')}
         >
           <LayoutGrid size={16} />
-          <span>All 90+ Puzzles & Games</span>
-        </button>
-        <button
-          type="button"
-          className="landing-nav-link-btn"
-          onClick={() => handleNavClick('showcase')}
-        >
-          <Layers size={16} />
-          <span>Feature Showcase</span>
-        </button>
-        <button
-          type="button"
-          className="landing-nav-link-btn"
-          onClick={() => handleNavClick('demo')}
-        >
-          <Tv size={16} />
-          <span>Interactive Demo</span>
-        </button>
-        <button
-          type="button"
-          className="landing-nav-link-btn"
-          onClick={() => handleNavClick('features')}
-        >
-          <Zap size={16} />
-          <span>Pedagogy & Features</span>
-        </button>
-        <button
-          type="button"
-          className="landing-nav-link-btn"
-          onClick={() => handleNavClick('curriculum')}
-        >
-          <BookOpen size={16} />
-          <span>Curriculum Domains</span>
+          <span>All Puzzles & Games</span>
         </button>
         <div style={{ display: 'flex', gap: 10, marginTop: 12 }}>
           <button
