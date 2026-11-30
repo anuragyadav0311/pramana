@@ -70,7 +70,7 @@ export default function DailyWarmupCard({ completedTopics = [], onSelectTopic, a
   const todayDayIndex = (new Date().getDay() + 6) % 7; // 0 = Mon, 6 = Sun
 
   return (
-    <div className="daily-warmup-card" style={{
+    <div style={{
       backgroundColor: 'var(--clr-card, #2c2622)',
       borderRadius: 'var(--radius, 12px)',
       border: '1px solid var(--clr-border, #443c35)',
@@ -82,7 +82,7 @@ export default function DailyWarmupCard({ completedTopics = [], onSelectTopic, a
       gap: '12px'
     }}>
       {/* Top Header Row */}
-      <div className="daily-warmup-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <Brain size={22} style={{ color: 'var(--clr-accent, #e8864a)' }} />
           <div>
@@ -166,7 +166,7 @@ export default function DailyWarmupCard({ completedTopics = [], onSelectTopic, a
       </div>
 
       {/* Action Row */}
-      <div className="daily-warmup-action" style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center' }}>
+      <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center' }}>
         <button
           onClick={() => setIsModalOpen(true)}
           disabled={loading}

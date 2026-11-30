@@ -33,17 +33,15 @@ import {
   BarChart3,
   GraduationCap,
   School,
+  Info,
+  Globe,
   Target,
-  Map as MapIcon,
-  Lightbulb,
-  Shuffle,
-  BookOpen,
-  Languages,
+  Puzzle,
+  Ghost,
   Zap,
   RotateCcw,
   Trophy,
   ArrowLeft,
-  ArrowRight,
 } from 'lucide-react';
 import ConceptualVisualDiagram from './components/ConceptualVisualDiagram';
 import VoiceAssistant from './components/VoiceAssistant';
@@ -54,18 +52,20 @@ import ShapeSlicer3D from './ShapeSlicer3D';
 import ShapeTranslatorApp from './ShapeTranslatorApp';
 import NetBuilderApp from './NetBuilderApp';
 import CrossSectionApp from './CrossSectionApp';
+import DailyWarmupCard from './components/DailyWarmupCard';
 
 window.React = React;
 console.log("React version:", React.version);
 import LinearAlgebraApp from './LinearAlgebraApp'
 import PathMap, {
+  PmQuestBanner,
   PmSuggestIcon,
   PmGoalModal,
   PmHomeSection,
+  PmHamburgerItem
 } from './PathMap';
 import { pmTrackAnswer } from './pathMapHelpers';
-import { TILES, FEATURED_TILES, MATH_LAB_ENTRY, filterVisibleRandomMixTopics } from './features/tiles'
-import DailyWarmupCard from './components/DailyWarmupCard';
+import { TILES, FEATURED_TILES, MATH_LAB_ENTRY, GEOCRAFT_ENTRY } from './features/tiles'
 import LandingPage from './components/LandingPage/LandingPage.jsx'
 import LandingNavbar from './components/LandingPage/LandingNavbar.jsx'
 import TeacherDashboard from './components/TeacherDashboard.jsx'
@@ -7803,6 +7803,7 @@ function renderProgressionStrip(label, nodes, current) {
 
 function Lesson1ProgressionStrip({ current }) {
   const nodes = [
+    { id: 'gym', label: 'Gym', sub: 'Foundation', href: '/gym' },
     { id: 'bridge1', label: 'Bridge 1', sub: 'Scale Up', href: '/bridge1' },
     { id: 'bridge2', label: 'Bridge 2', sub: 'Scale Down', href: '/bridge2' },
     { id: 'bridge3', label: 'Bridge 3', sub: 'Cross-Check', href: '/bridge3' },
@@ -41508,6 +41509,29 @@ function TenthApp({ onBack }) {
         </p>
       )}
 
+      <a href={withBase('/gym')} style={{
+        display: 'block', textDecoration: 'none', color: 'var(--clr-text)',
+        padding: '20px 24px', marginBottom: 28, borderRadius: 14,
+        background: 'linear-gradient(135deg, rgba(46,160,67,0.18), rgba(108,206,255,0.12))',
+        border: '1px solid #2ea043',
+        boxShadow: '0 4px 18px rgba(46,160,67,0.18)',
+        transition: 'transform 0.15s, box-shadow 0.15s',
+      }}
+        onMouseEnter={e => { e.currentTarget.style.transform = 'translateY(-2px)'; e.currentTarget.style.boxShadow = '0 6px 24px rgba(46,160,67,0.28)' }}
+        onMouseLeave={e => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = '0 4px 18px rgba(46,160,67,0.18)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 8, flexWrap: 'wrap' }}>
+          <span style={{ fontSize: '1.8rem' }}>🏋️</span>
+          <h2 style={{ margin: 0, fontSize: '1.4rem', fontWeight: 700 }}>Daily Gym</h2>
+          <span style={{
+            marginLeft: 'auto', padding: '6px 14px', borderRadius: 999,
+            background: '#2ea043', color: '#fff', fontWeight: 600, fontSize: '0.85rem',
+          }}>Start workout →</span>
+        </div>
+        <p style={{ margin: 0, fontSize: '0.95rem', lineHeight: 1.55, opacity: 0.92 }}>
+          <strong>Hit the Gym every single day.</strong> Just like your body, your mind needs daily exercise — short, focused reps build the speed and accuracy that make every chapter below feel easy. Skip a day and you slip back; show up daily and the fundamentals become automatic. <em>Consistency beats intensity.</em>
+        </p>
+      </a>
+
       <h1 style={{ marginBottom: 4 }}>Tenth</h1>
       <p className="subtitle" style={{ marginTop: 0 }}>
         All 24 chapters, broken into bite-sized lessons with worked examples and ramped practice questions.
@@ -42443,13 +42467,12 @@ function App() {
     }
   })
 
-  // Current view when mode is null: landing, puzzles, or explore.
+  // Current view when mode is null: 'landing' (full landing page) or 'puzzles' (90+ puzzles grid)
   const [currentView, setCurrentView] = useState(() => {
     try {
       const params = new URLSearchParams(window.location.search);
       if (params.get('mode')) return 'puzzles';
-      const requestedView = params.get('view');
-      if (requestedView === 'puzzles' || requestedView === 'explore') return requestedView;
+      if (params.get('view') === 'puzzles') return 'puzzles';
       return 'landing';
     } catch {
       return 'landing';
@@ -42532,11 +42555,16 @@ function App() {
     function onMonsterLogChanged() {
       try { setMonsterLog(loadMonsterLog()) } catch { }
     }
+    function onOpenHall() {
+      setHallOpen(true)
+    }
     window.addEventListener('storage', onStorage)
     window.addEventListener('pramana:monsterLogChanged', onMonsterLogChanged)
+    window.addEventListener('pramana:openHall', onOpenHall)
     return () => {
       window.removeEventListener('storage', onStorage)
       window.removeEventListener('pramana:monsterLogChanged', onMonsterLogChanged)
+      window.removeEventListener('pramana:openHall', onOpenHall)
     }
   }, [])
 
@@ -42551,9 +42579,14 @@ function App() {
           window.history.pushState({ mode }, '', `${BASE}/?mode=${mode}`);
         }
       } else {
-        const targetUrl = currentView === 'landing' ? `${BASE}/` : `${BASE}/?view=${currentView}`;
-        if (window.location.pathname + window.location.search !== targetUrl || currentMode || currentParamView !== (currentView === 'landing' ? null : currentView)) {
-          window.history.replaceState({}, '', targetUrl);
+        if (currentView === 'puzzles') {
+          if (currentParamView !== 'puzzles' || currentMode) {
+            window.history.replaceState({}, '', `${BASE}/?view=puzzles`);
+          }
+        } else {
+          if (currentMode || currentParamView) {
+            window.history.replaceState({}, '', `${BASE}/`);
+          }
         }
       }
     } catch (e) {
@@ -42569,7 +42602,7 @@ function App() {
         const urlMode = params.get('mode') || null;
         const urlView = params.get('view') || (urlMode ? 'puzzles' : 'landing');
         setMode(urlMode);
-        setCurrentView(urlView === 'puzzles' || urlView === 'explore' ? urlView : 'landing');
+        setCurrentView(urlView === 'puzzles' ? 'puzzles' : 'landing');
         if (urlMode === 'angles') {
           setLearningPhase('select');
         } else {
@@ -45096,12 +45129,12 @@ function App() {
 
     return (
       <Home
-        view={currentView}
-        completedTopics={completedTopics}
-        goldMastery={goldMastery}
-        onPathSaved={() => setCurrentView('puzzles')}
+        onBackToLanding={() => {
+          setCurrentView('landing');
+          try { window.history.replaceState({}, '', `${BASE}/`); } catch (e) {}
+        }}
         onSelect={(key) => {
-          if (currentView !== 'explore') setCurrentView('puzzles');
+          setCurrentView('puzzles');
           if (key === 'goalpractice') {
             setMode('goalpractice');
           } else if (key === 'angles') {
@@ -45563,14 +45596,21 @@ function App() {
           onViewChange={(v) => {
             setCurrentView(v);
             try {
-              window.history.replaceState({}, '', v === 'landing' ? `${BASE}/` : `${BASE}/?view=${v}`);
+              if (v === 'puzzles') {
+                window.history.replaceState({}, '', `${BASE}/?view=puzzles`);
+              } else {
+                window.history.replaceState({}, '', `${BASE}/`);
+              }
             } catch (e) {}
           }}
           theme={theme}
           toggleTheme={toggleTheme}
         />
-        {/* Misconception Monsters toast */}
-        <MonsterToast />
+        {/* Misconception Monsters toast & hall overlays */}
+        <MonsterToast
+          onOpenHall={() => setHallOpen(true)}
+          onTap={() => setHallOpen(true)}
+        />
         <HallPanel
           open={hallOpen}
           onClose={() => {
@@ -45623,7 +45663,11 @@ function App() {
             onViewChange={(v) => {
               setCurrentView(v);
               try {
-                window.history.replaceState({}, '', v === 'landing' ? `${BASE}/` : `${BASE}/?view=${v}`);
+                if (v === 'puzzles') {
+                  window.history.replaceState({}, '', `${BASE}/?view=puzzles`);
+                } else {
+                  window.history.replaceState({}, '', `${BASE}/`);
+                }
               } catch (e) {}
             }}
             theme={theme}
@@ -45695,8 +45739,11 @@ function App() {
         )}
       </div>
       {renderCelebrationModal()}
-      {/* Misconception Monsters toast overlay (portals to body). */}
-      <MonsterToast />
+      {/* Misconception Monsters — toast overlay (portals to body) + Hall modal. Spec §6. */}
+      <MonsterToast
+        onOpenHall={() => setHallOpen(true)}
+        onTap={() => setHallOpen(true)}
+      />
       {mode && mode !== 'pathmap' && (
         <PmSuggestIcon moduleId={mode} onNavigate={(id) => setMode(id)} />
       )}
@@ -45743,20 +45790,6 @@ function App() {
   )
 }
 
-function HomeFeatureCard({ Icon, title, description, badge, onClick }) {
-  return (
-    <button type="button" className={`home-feature-card${badge ? ' home-feature-card--badged' : ''}`} onClick={onClick}>
-      <span className="home-feature-icon" aria-hidden="true"><Icon size={22} strokeWidth={1.8} /></span>
-      <span className="home-feature-copy">
-        <span className="home-feature-title">{title}</span>
-        <span className="home-feature-description">{description}</span>
-      </span>
-      {badge && <span className="home-feature-badge">{badge}</span>}
-      <span className="home-feature-arrow" aria-hidden="true"><ArrowRight size={17} /></span>
-    </button>
-  )
-}
-
 /**
  * Home Component
  * Main menu screen showing all available quizzes in a searchable grid.
@@ -45765,36 +45798,43 @@ function HomeFeatureCard({ Icon, title, description, badge, onClick }) {
  * @param {Object} props
  * @param {Function} props.onSelect - Callback when user selects a quiz: receives mode key (e.g., 'gk')
  */
-function Home({ onSelect, onPathSaved, view = 'puzzles', completedTopics = [], goldMastery = [], coins = 0, isGoalSelection = false, onBack }) {
-  const [showVachanaInfo, setShowVachanaInfo] = useState(false)
+function Home({ onSelect, onBackToLanding, completedTopics = [], goldMastery = [], coins = 0, isGoalSelection = false, onBack }) {
+  const [showAbout, setShowAbout] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
   const [search, setSearch] = useState('')
   const [pmOpen, setPmOpen] = useState(false)
-  const [showLearningPath, setShowLearningPath] = useState(() => {
-    try { return localStorage.getItem('pramana-pathmap-visible') === 'true' } catch { return false }
-  })
-  const [isLearningPathExpanded, setIsLearningPathExpanded] = useState(() => {
-    try { return localStorage.getItem('pramana-pathmap-expanded') !== 'false' } catch { return true }
-  })
-  const isExploreView = view === 'explore' && !isGoalSelection
   const featuredApps = FEATURED_TILES
   const mathLabEntry = MATH_LAB_ENTRY
+  const geocraftEntry = GEOCRAFT_ENTRY
+
+  const hamburgerApps = [
+    ...featuredApps,
+  ]
 
   const regularApps = TILES
 
-  useEffect(() => setSearch(''), [view])
+  // Combined list for search filtering
+  const allApps = [...hamburgerApps, ...regularApps]
 
+  // Hamburger menu open state
+  const menuRef = useRef(null)
+
+  // Close menu when clicking outside
   useEffect(() => {
-    if (!showLearningPath || isExploreView) return
-    document.querySelector('#learning-path-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  }, [showLearningPath, isExploreView])
+    if (!menuOpen) return
+    const handleClick = (e) => { if (menuRef.current && !menuRef.current.contains(e.target)) setMenuOpen(false) }
+    document.addEventListener('mousedown', handleClick)
+    return () => document.removeEventListener('mousedown', handleClick)
+  }, [menuOpen])
 
   // Search term for filtering apps
 
   // Filtered lists
-  const isSearching = !isExploreView && search.trim() !== ''
+  const isSearching = search.trim() !== ''
   const matchFilter = (a) => a.name.toLowerCase().includes(search.toLowerCase()) || a.subtitle.toLowerCase().includes(search.toLowerCase())
   
   const filteredRegular = isSearching ? regularApps.filter(matchFilter) : regularApps
+  const filteredHamburgerApps = isSearching ? hamburgerApps.filter(matchFilter) : hamburgerApps
 
   // Grid layout tracking (for responsive display)
   const gridRef = useRef(null)
@@ -45831,113 +45871,170 @@ function Home({ onSelect, onPathSaved, view = 'puzzles', completedTopics = [], g
             ← Back to Dashboard
           </button>
         )}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '16px', marginBottom: '4px', paddingTop: isGoalSelection ? '44px' : '0' }}>
+        {!isGoalSelection && onBackToLanding && (
+          <button onClick={onBackToLanding} style={{
+            position: 'absolute', top: '8px', left: '0', display: 'flex', alignItems: 'center', gap: '6px',
+            background: 'var(--clr-card)', border: '1.5px solid var(--clr-border)', color: 'var(--clr-text)',
+            padding: '6px 12px', borderRadius: 'var(--radius-sm)', cursor: 'pointer', fontFamily: 'var(--font-body)',
+            fontSize: '0.85rem', fontWeight: '500', transition: 'all var(--transition)'
+          }} onMouseEnter={e => e.target.style.background = 'var(--clr-hover-strong)'}
+             onMouseLeave={e => e.target.style.background = 'var(--clr-card)'}>
+            ← Overview
+          </button>
+        )}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '16px', marginBottom: '4px', paddingTop: (isGoalSelection || onBackToLanding) ? '44px' : '0' }}>
           <img src="/logo.png" alt="Pramana Logo" style={{ width: '80px', height: 'auto', flexShrink: 0 }} />
           <div>
-            <h1 style={{ margin: 0 }}>
-              {isGoalSelection ? 'Goal Practice' : isExploreView ? 'Explore learning tools' : 'All Puzzles'}
-            </h1>
+            <h1 style={{ margin: 0 }}>{isGoalSelection ? 'Goal Practice' : 'Pramana Puzzles & Games'}</h1>
             <p className="subtitle" style={{ margin: 0 }}>
-              {isGoalSelection
-                ? 'Select a topic to practice with custom goals'
-                : isExploreView
-                  ? 'Learning paths, visual labs, and creative practice.'
-                  : 'Browse and search 90+ math and reasoning games.'}
+              {isGoalSelection ? 'Select a topic to practice with custom goals' : 'Explore 90+ algorithmically generated math and reasoning games'}
             </p>
           </div>
         </div>
+        {/* Hamburger menu — top right */}
+        <div ref={menuRef} style={{ position: 'absolute', top: '8px', right: '0' }}>
+          <button onClick={() => setMenuOpen(o => !o)} style={{
+            background: 'none', border: 'none', cursor: 'pointer', padding: '8px',
+            display: 'flex', flexDirection: 'column', gap: '4px', alignItems: 'center'
+          }} aria-label="Menu">
+            <span style={{ display: 'block', width: '22px', height: '2.5px', background: 'var(--clr-text)', borderRadius: '2px', transition: 'transform 0.2s, opacity 0.2s', transform: menuOpen ? 'rotate(45deg) translate(4.5px, 4.5px)' : 'none' }} />
+            <span style={{ display: 'block', width: '22px', height: '2.5px', background: 'var(--clr-text)', borderRadius: '2px', transition: 'opacity 0.2s', opacity: menuOpen ? 0 : 1 }} />
+            <span style={{ display: 'block', width: '22px', height: '2.5px', background: 'var(--clr-text)', borderRadius: '2px', transition: 'transform 0.2s, opacity 0.2s', transform: menuOpen ? 'rotate(-45deg) translate(4.5px, -4.5px)' : 'none' }} />
+          </button>
+          {menuOpen && <div style={{
+            position: 'absolute', top: '100%', right: 0, zIndex: 50,
+            background: 'var(--clr-card)', border: '1.5px solid var(--clr-border)',
+            borderRadius: 'var(--radius-sm)', boxShadow: 'var(--shadow-card)',
+            padding: '6px 0', minWidth: '200px', overflow: 'hidden'
+          }}>
+            <button onClick={() => { setMenuOpen(false); setShowAbout(true) }} style={{
+              display: 'block', width: '100%', textAlign: 'left', padding: '10px 16px',
+              background: 'none', border: 'none', cursor: 'pointer', color: 'var(--clr-text)',
+              fontFamily: 'var(--font-body)', fontSize: '0.95rem', transition: 'background var(--transition)',
+              borderBottom: '1px solid var(--clr-border)'
+            }} onMouseEnter={e => e.target.style.background = 'var(--clr-hover-strong)'}
+              onMouseLeave={e => e.target.style.background = 'none'}>
+              <strong style={{ color: 'var(--clr-accent)', display: 'inline-flex', alignItems: 'center', gap: 6 }}><Info size={15} /> About Pramana</strong>
+            </button>
+            <PmHamburgerItem onOpen={() => { setMenuOpen(false); setPmOpen(true); }} />
+            {/* Visual Learning Universe & GeoCraft pinned at top of hamburger menu */}
+            {[mathLabEntry, geocraftEntry].map(app => (
+              <button key={app.key} onClick={() => {
+                setMenuOpen(false);
+                if (app.isRedirect) {
+                  window.location.href = withBase(app.path);
+                } else {
+                  onSelect(app.key);
+                }
+              }} style={{
+                display: 'block', width: '100%', textAlign: 'left', padding: '10px 16px',
+                background: 'none', border: 'none', cursor: 'pointer', color: 'var(--clr-text)',
+                fontFamily: 'var(--font-body)', fontSize: '0.95rem', transition: 'background var(--transition)'
+              }} onMouseEnter={e => e.target.style.background = 'var(--clr-hover-strong)'}
+                onMouseLeave={e => e.target.style.background = 'none'}>
+                <strong style={{ color: 'var(--clr-accent)' }}>{app.name}</strong>
+                <span style={{ display: 'block', fontSize: '0.78rem', color: 'var(--clr-text-soft)', marginTop: '2px' }}>{app.subtitle}</span>
+              </button>
+            ))}
+            <div style={{ height: '1px', background: 'var(--clr-border)', margin: '4px 0' }} />
+
+            {/* Real-World hub (Feature CR) — opens the phenomenon pathway cards */}
+            <button onClick={() => { setMenuOpen(false); onSelect('realworld') }} style={{
+              display: 'block', width: '100%', textAlign: 'left', padding: '10px 16px',
+              background: 'none', border: 'none', cursor: 'pointer', color: 'var(--clr-text)',
+              fontFamily: 'var(--font-body)', fontSize: '0.95rem', transition: 'background var(--transition)'
+            }} onMouseEnter={e => e.target.style.background = 'var(--clr-hover-strong)'}
+              onMouseLeave={e => e.target.style.background = 'none'}>
+              <strong style={{ color: 'var(--clr-accent)', display: 'inline-flex', alignItems: 'center', gap: 6 }}><Globe size={15} /> Real-World</strong>
+              <span style={{ display: 'block', fontSize: '0.78rem', color: 'var(--clr-text-soft)', marginTop: '2px' }}>Math pathways through real phenomena</span>
+            </button>
+            <div style={{ height: '1px', background: 'var(--clr-border)', margin: '4px 0' }} />
+
+            <button onClick={() => { setMenuOpen(false); onSelect('goalpractice') }} style={{
+              display: 'block', width: '100%', textAlign: 'left', padding: '10px 16px',
+              background: 'none', border: 'none', cursor: 'pointer', color: 'var(--clr-text)',
+              fontFamily: 'var(--font-body)', fontSize: '0.95rem', transition: 'background var(--transition)'
+            }} onMouseEnter={e => e.target.style.background = 'var(--clr-hover-strong)'}
+               onMouseLeave={e => e.target.style.background = 'none'}>
+              <strong style={{ color: 'var(--clr-accent)', display: 'inline-flex', alignItems: 'center', gap: 6 }}><Target size={15} /> Goal Practice</strong>
+              <span style={{ display: 'block', fontSize: '0.78rem', color: 'var(--clr-text-soft)', marginTop: '2px' }}>Practice with targets & limits</span>
+            </button>
+
+            <button onClick={() => { setMenuOpen(false); onSelect('riddle') }} style={{
+              display: 'block', width: '100%', textAlign: 'left', padding: '10px 16px',
+              background: 'none', border: 'none', cursor: 'pointer', color: 'var(--clr-text)',
+              fontFamily: 'var(--font-body)', fontSize: '0.95rem', transition: 'background var(--transition)'
+            }} onMouseEnter={e => e.target.style.background = 'var(--clr-hover-strong)'}
+               onMouseLeave={e => e.target.style.background = 'none'}>
+              <strong style={{ color: 'var(--clr-accent)', display: 'inline-flex', alignItems: 'center', gap: 6 }}><Puzzle size={15} /> Math Riddles</strong>
+              <span style={{ display: 'block', fontSize: '0.78rem', color: 'var(--clr-text-soft)', marginTop: '2px' }}>Find the hidden rule & solve puzzles!</span>
+            </button>
+
+            {filteredHamburgerApps.map(app => (
+              <button key={app.key} onClick={() => { setMenuOpen(false); onSelect(app.key) }} style={{
+                display: 'block', width: '100%', textAlign: 'left', padding: '10px 16px',
+                background: 'none', border: 'none', cursor: 'pointer', color: 'var(--clr-text)',
+                fontFamily: 'var(--font-body)', fontSize: '0.95rem', transition: 'background var(--transition)'
+              }} onMouseEnter={e => e.target.style.background = 'var(--clr-hover-strong)'}
+                onMouseLeave={e => e.target.style.background = 'none'}>
+                <strong style={{ color: 'var(--clr-accent)' }}>{app.name}</strong>
+                <span style={{ display: 'block', fontSize: '0.78rem', color: 'var(--clr-text-soft)', marginTop: '2px' }}>{app.subtitle}</span>
+              </button>
+            ))}
+
+            <div style={{ height: '1px', background: 'var(--clr-border)', margin: '4px 0' }} />
+
+
+            <button onClick={() => { setMenuOpen(false); onSelect('language'); }} style={{
+              display: 'block', width: '100%', textAlign: 'left', padding: '10px 16px',
+              background: 'none', border: 'none', cursor: 'pointer', color: 'var(--clr-text)',
+              fontFamily: 'var(--font-body)', fontSize: '0.95rem', transition: 'background var(--transition)'
+            }} onMouseEnter={e => e.target.style.background = 'var(--clr-hover-strong)'}
+               onMouseLeave={e => e.target.style.background = 'none'}>
+              <strong style={{ color: 'var(--clr-accent)' }}>Language Puzzles</strong>
+              <span style={{ display: 'block', fontSize: '0.78rem', color: 'var(--clr-text-soft)', marginTop: '2px' }}>Fill in the blanks to create new words</span>
+            </button>
+
+            <button onClick={() => { setMenuOpen(false); window.dispatchEvent(new CustomEvent('pramana:openHall')) }} style={{
+              display: 'block', width: '100%', textAlign: 'left', padding: '10px 16px',
+              background: 'none', border: 'none', cursor: 'pointer', color: 'var(--clr-text)',
+              fontFamily: 'var(--font-body)', fontSize: '0.95rem', transition: 'background var(--transition)'
+            }} onMouseEnter={e => e.target.style.background = 'var(--clr-hover-strong)'}
+              onMouseLeave={e => e.target.style.background = 'none'}>
+              <strong style={{ color: 'var(--clr-accent)', display: 'inline-flex', alignItems: 'center', gap: 6 }}><Ghost size={15} /> Hall of Silly Mistakes</strong>
+              <span style={{ display: 'block', fontSize: '0.78rem', color: 'var(--clr-text-soft)', marginTop: '2px' }}>Review your misconception monsters</span>
+            </button>
+            </div>}
+          </div>
       </div>
 
-      {!isExploreView && !isGoalSelection && (
-        <DailyWarmupCard
-          completedTopics={completedTopics}
-          apiBase={API}
-          onSelectTopic={onSelect}
-        />
-      )}
-
-      {showVachanaInfo && (
+      {showAbout && (
         <>
-          <div
-            onClick={() => setShowVachanaInfo(false)}
-            style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 99999 }}
-          />
-          <div
-            className="card"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="vachana-info-title"
-            style={{
-              position: 'fixed', top: '50%', left: '50%', transform: 'translate(-50%, -50%)',
-              zIndex: 100000, width: '90%', maxWidth: '440px', padding: '24px',
-              boxShadow: '0 10px 40px rgba(0,0,0,0.8)',
-            }}
-          >
-            <h2 id="vachana-info-title" style={{ color: 'var(--clr-accent)', marginTop: 0 }}>Vachana</h2>
+          <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.6)', zIndex: 99999 }} onClick={() => setShowAbout(false)} />
+          <div className="card" style={{ position: 'fixed', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', zIndex: 100000, width: '90%', maxWidth: '400px', padding: '24px', boxShadow: '0 10px 40px rgba(0,0,0,0.8)' }}>
+            <h2 style={{ color: 'var(--clr-accent)', marginTop: 0 }}>About Pramana</h2>
             <p style={{ lineHeight: 1.6 }}>
-              Vachana is a mathematical literacy lab for exploring how maths connects to everyday life.
-              It will feature guided, interactive activities that help learners apply mathematical ideas
-              to real-world situations.
+              Pramana is an advanced, adaptive learning platform featuring interactive puzzles in Mathematics, Logic, and General Knowledge.
             </p>
             <p style={{ lineHeight: 1.6 }}>
-              This feature is currently in development, and its activities are not yet available.
+              Your progress is saved dynamically, allowing the platform to automatically adjust the difficulty of every question to match your skill level!
             </p>
-            <button
-              type="button"
-              style={{
-                display: 'block', width: 'auto', minWidth: '120px', height: 'auto',
-                margin: '16px auto 0', padding: '10px 24px',
-                border: '1px solid var(--clr-border)', borderRadius: 'var(--radius-sm)',
-                background: 'var(--clr-accent)', color: '#fff',
-                fontFamily: 'var(--font-body)', fontSize: '0.95rem', fontWeight: 700,
-                cursor: 'pointer',
-              }}
-              onClick={() => setShowVachanaInfo(false)}
-            >
-              Got it!
+            <button className="menu-card blue" style={{ width: '100%', padding: '12px', marginTop: '16px', display: 'flex', justifyContent: 'center', boxSizing: 'border-box' }} onClick={() => setShowAbout(false)}>
+              <span className="menu-title">Got it!</span>
             </button>
           </div>
         </>
       )}
-      {!search && !isGoalSelection && !isExploreView && (() => {
+      {!search && !isGoalSelection && (() => {
         const currentUser = authGetUser();
         if (!currentUser || currentUser.role === 'teacher' || currentUser.role === 'admin') return null;
         return <StudentClassroomsView compact user={currentUser} onSelectModule={onSelect} />;
       })()}
-      {!search && !isExploreView && !isGoalSelection && showLearningPath && (
-        <section
-          id="learning-path-section"
-          className="learning-path-collapsible"
-          aria-label="Your learning path"
-        >
-          <div className="learning-path-collapsible-header">
-            <div>
-              <h2>Your learning path</h2>
-              <p>Follow your chosen route through the topics.</p>
-            </div>
-            <button
-              type="button"
-              aria-expanded={isLearningPathExpanded}
-              onClick={() => {
-                const nextExpanded = !isLearningPathExpanded
-                setIsLearningPathExpanded(nextExpanded)
-                try { localStorage.setItem('pramana-pathmap-expanded', String(nextExpanded)) } catch (error) {
-                  console.error('Failed to save learning path display preference:', error)
-                }
-              }}
-            >
-              {isLearningPathExpanded ? 'Minimize' : 'Show path'}
-            </button>
-          </div>
-          {isLearningPathExpanded && (
-            <PmHomeSection
-              onSelect={onSelect}
-              onOpenGoalPicker={() => setPmOpen(true)}
-            />
-          )}
-        </section>
+      {!search && !isGoalSelection && <PmQuestBanner onSelect={onSelect} />}
+      {!search && !isGoalSelection && (
+        <DailyWarmupCard completedTopics={completedTopics} apiBase={API} onSelectTopic={onSelect} />
       )}
-      {!isExploreView && <div className="search-bar-row">
+      <div className="search-bar-row">
         <input
           id="tour-search-bar"
           className="search-bar"
@@ -45946,54 +46043,9 @@ function Home({ onSelect, onPathSaved, view = 'puzzles', completedTopics = [], g
           value={search}
           onChange={e => setSearch(e.target.value)}
         />
-      </div>}
-      {isExploreView && (
-        <section className="home-feature-section" aria-labelledby="home-feature-heading">
-          <div className="home-feature-heading">
-            <div>
-              <h2 id="home-feature-heading">Explore more</h2>
-              <p>Choose a learning tool or activity.</p>
-            </div>
-          </div>
-          <div className="home-feature-grid">
-            <HomeFeatureCard
-              Icon={MapIcon}
-              title="Level Map"
-              description="Build a learning path through topic prerequisites."
-              onClick={() => setPmOpen(true)}
-            />
-            <HomeFeatureCard
-              Icon={Lightbulb}
-              title={mathLabEntry.name}
-              description={mathLabEntry.subtitle}
-              onClick={() => onSelect(mathLabEntry.key)}
-            />
-            {featuredApps.map((app) => (
-              <HomeFeatureCard
-                key={app.key}
-                Icon={app.key === 'randommix' ? Shuffle : BookOpen}
-                title={app.name}
-                description={app.subtitle}
-                badge={app.key === 'vachana' ? 'In development' : null}
-                onClick={() => {
-                  if (app.key === 'vachana') {
-                    setShowVachanaInfo(true);
-                  } else {
-                    onSelect(app.key);
-                  }
-                }}
-              />
-            ))}
-            <HomeFeatureCard
-              Icon={Languages}
-              title="Language Puzzles"
-              description="Fill in the blanks to create new words."
-              onClick={() => onSelect('language')}
-            />
-          </div>
-        </section>
-      )}
-      {!isExploreView && <div id="tour-home-grid" className="menu-grid" ref={gridRef}>
+      </div>
+      {!search && !isGoalSelection && <PmHomeSection onSelect={onSelect} onOpenGoalPicker={() => setPmOpen(true)} />}
+      <div id="tour-home-grid" className="menu-grid" ref={gridRef}>
         {filteredRegular.map((app) => {
           const isGold = goldMastery && goldMastery.includes(app.key)
           const isCompleted = isStage3Completed(app.key, completedTopics)
@@ -46008,24 +46060,9 @@ function Home({ onSelect, onPathSaved, view = 'puzzles', completedTopics = [], g
             </button>
           )
         })}
-      </div>}
-      {!isExploreView && <div className="grid-dimension">{rows} × {cols}</div>}
-      <PmGoalModal
-        open={pmOpen}
-        onClose={() => setPmOpen(false)}
-        onKeepPath={() => {
-          setShowLearningPath(true)
-          setIsLearningPathExpanded(true)
-          try { localStorage.setItem('pramana-pathmap-visible', 'true') } catch (error) {
-            console.error('Failed to save learning path visibility:', error)
-          }
-          try { localStorage.setItem('pramana-pathmap-expanded', 'true') } catch (error) {
-            console.error('Failed to save learning path display preference:', error)
-          }
-          onPathSaved?.()
-        }}
-        onSelect={onSelect}
-      />
+      </div>
+      <div className="grid-dimension">{rows} × {cols}</div>
+      <PmGoalModal open={pmOpen} onClose={() => setPmOpen(false)} onSelect={onSelect} />
     </>
   )
 }
@@ -58653,7 +58690,7 @@ function GuessNumberApp({ onBack, backLabel }) {
 // Excluded: simul (needs x,y,z inputs), polymul (needs coefficient array),
 // polyfactor (needs 4 factor inputs), primefactor (needs factor chain UI),
 // qformula (needs two roots), dotprod (needs matrix grid).
-const RANDOM_MIX_TOPICS = filterVisibleRandomMixTopics([
+const RANDOM_MIX_TOPICS = [
   { key: 'basicarith', name: 'Origin', api: 'basicarith-api' },
   { key: 'addition', name: 'Addition', api: 'addition-api' },
   { key: 'quadratic', name: 'Quadratic', api: 'quadratic-api' },
@@ -58698,7 +58735,7 @@ const RANDOM_MIX_TOPICS = filterVisibleRandomMixTopics([
   { key: 'pythag', name: "Pythagoras' Theorem", api: 'pythag-api' },
   { key: 'polygons', name: 'Polygons', api: 'polygons-api' },
   { key: 'similarity', name: 'Similarity', api: 'similarity-api' },
-])
+]
 
 const DIFF_LEVELS = ['easy', 'medium', 'hard', 'extrahard']
 const DIFF_LABELS = { easy: 'Easy', medium: 'Medium', hard: 'Hard', extrahard: 'Extra Hard' }
@@ -59053,7 +59090,7 @@ function RandomMixApp({ onBack, isGoalMode = false }) {
             Starts at <strong style={{ color: '#4caf50' }}>Easy</strong>.
             3 correct in a row → level up.
             2 wrong in a row → level down.
-            Topics drawn randomly from {RANDOM_MIX_TOPICS.length} visible puzzles.
+            Topics drawn randomly from all {RANDOM_MIX_TOPICS.length} puzzles.
           </p>
           <div className="button-row">
             <button onClick={startQuiz}>Start Random Mix</button>

@@ -3,7 +3,6 @@ import { useAccessibility } from '../../lib/AccessibilityProvider';
 import {
   Home,
   LayoutGrid,
-  Sparkles,
   Sun,
   Moon,
   Settings,
@@ -25,7 +24,7 @@ function readStoredUser() {
 /**
  * LandingNavbar Component
  * Responsive glassmorphic navigation bar for Pramana.
- * Provides direct access to Home, All Puzzles, and Explore,
+ * Provides direct access between the Landing Page and the full Puzzles view,
  * with integrated theme toggle, accessibility settings, and account menu.
  */
 export default function LandingNavbar({
@@ -53,12 +52,6 @@ export default function LandingNavbar({
 
   const handleNavClick = (sectionId) => {
     setMobileOpen(false);
-    if (sectionId === 'explore') {
-      onViewChange('explore');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      return;
-    }
-
     if (sectionId === 'puzzles') {
       onViewChange('puzzles');
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -121,14 +114,13 @@ export default function LandingNavbar({
           </div>
         </button>
 
-        {/* Primary navigation */}
+        {/* Desktop Nav Links - Single Clean 'All Puzzles' Option */}
         <nav aria-label="Main Navigation">
           <ul className="landing-nav-links">
             <li>
               <button
                 type="button"
                 className={`landing-nav-link-btn ${currentView === 'landing' ? 'active' : ''}`}
-                aria-current={currentView === 'landing' ? 'page' : undefined}
                 onClick={() => handleNavClick('hero')}
               >
                 <Home size={16} />
@@ -139,22 +131,10 @@ export default function LandingNavbar({
               <button
                 type="button"
                 className={`landing-nav-link-btn ${currentView === 'puzzles' ? 'active' : ''}`}
-                aria-current={currentView === 'puzzles' ? 'page' : undefined}
                 onClick={() => handleNavClick('puzzles')}
               >
                 <LayoutGrid size={16} />
                 <span>All Puzzles</span>
-              </button>
-            </li>
-            <li>
-              <button
-                type="button"
-                className={`landing-nav-link-btn ${currentView === 'explore' ? 'active' : ''}`}
-                aria-current={currentView === 'explore' ? 'page' : undefined}
-                onClick={() => handleNavClick('explore')}
-              >
-                <Sparkles size={16} />
-                <span>Explore</span>
               </button>
             </li>
             {isTeacher && (
@@ -234,8 +214,7 @@ export default function LandingNavbar({
       <div className={`landing-mobile-menu ${mobileOpen ? 'open' : ''}`}>
         <button
           type="button"
-          className={`landing-nav-link-btn ${currentView === 'landing' ? 'active' : ''}`}
-          aria-current={currentView === 'landing' ? 'page' : undefined}
+          className="landing-nav-link-btn"
           onClick={() => handleNavClick('hero')}
         >
           <Home size={16} />
@@ -243,20 +222,11 @@ export default function LandingNavbar({
         </button>
         <button
           type="button"
-          className={`landing-nav-link-btn ${currentView === 'puzzles' ? 'active' : ''}`}
-          aria-current={currentView === 'puzzles' ? 'page' : undefined}
+          className="landing-nav-link-btn"
           onClick={() => handleNavClick('puzzles')}
         >
           <LayoutGrid size={16} />
           <span>All Puzzles & Games</span>
-        </button>
-        <button
-          type="button"
-          className={`landing-nav-link-btn ${currentView === 'explore' ? 'active' : ''}`}
-          onClick={() => handleNavClick('explore')}
-        >
-          <Sparkles size={16} />
-          <span>Explore learning tools</span>
         </button>
         <div style={{ display: 'flex', gap: 10, marginTop: 12 }}>
           <button
