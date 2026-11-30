@@ -90,6 +90,7 @@ const CATEGORIES = [
       { key: 'battle', name: 'Battle Arena', sub: 'Real-time 1v1 multiplayer duels' },
       { key: 'detective', name: 'Detective Agency', sub: 'Narrative math mysteries & case files' },
       { key: 'sudoku', name: 'Sudoku Puzzle', sub: '9×9 logical grid solving' },
+      { key: 'riddle', name: 'Math Riddles', sub: 'Discover hidden arithmetic rules' },
       { key: 'spot', name: 'Twin Hunt', sub: 'Visual spot-the-common-object game' },
       { key: 'carjourney', name: 'The Car Journey', sub: '16-stop progressive math odyssey' },
     ],

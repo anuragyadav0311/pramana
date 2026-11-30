@@ -262,11 +262,9 @@ export function MonsterToast({ onOpenHall, onTap }) {
             );
           })}
         </div>
-        {onOpenHall && (
-          <button className="monster-toast-cta" onClick={handleCta} style={{ alignSelf: 'flex-start', marginTop: '4px' }}>
-            Go to Hall →
-          </button>
-        )}
+        <button className="monster-toast-cta" onClick={handleCta} style={{ alignSelf: 'flex-start', marginTop: '4px' }}>
+          Go to Hall →
+        </button>
       </div>
     </div>
   );
