@@ -54,7 +54,7 @@ const SLIDES = [
     id: 'visual-lab',
     badgeText: 'INTERACTIVE LABS',
     badgeColor: '#10b981',
-    title: 'Visual Math Universe & GeoCraft 3D',
+    title: 'Visual Math Universe & 3D Labs',
     description: 'Transform abstract equations into tactile geometric models. Experiment with interactive coordinate grids, dynamic angle sliders, and 3D cross-sections.',
     highlights: [
       'Draggable SVG and Three.js 3D spatial manipulatives',
@@ -74,7 +74,6 @@ const SLIDES = [
     description: 'When you slip up on a common trap, Pramana catches the specific misconception monster and guides you through a personalized cure rather than just marking it wrong.',
     highlights: [
       'Real-time cognitive error classifier targeting known traps',
-      'Hall of Silly Mistakes to track and tame common errors',
       'Interactive guided solver step-through for permanent fixes',
     ],
     imageSrc: '/contrast/similarity-accurate.svg',

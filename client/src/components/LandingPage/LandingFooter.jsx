@@ -64,15 +64,6 @@ export default function LandingFooter({
                   Math Detective Agency
                 </button>
               </li>
-              <li>
-                <button
-                  type="button"
-                  className="footer-link-btn"
-                  onClick={() => window.dispatchEvent(new CustomEvent('pramana:openHall'))}
-                >
-                  Hall of Silly Mistakes
-                </button>
-              </li>
             </ul>
           </div>
 

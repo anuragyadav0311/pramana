@@ -41,20 +41,18 @@ export const TILES = [
     { key: 'gk', name: 'GK', subtitle: 'General knowledge questions', color: 'purple', category: 'everyday-maths' },
 ]
 
-// Hamburger-only entries (#190). Data only -- composition stays in App.jsx.
+// Additional home shortcuts. Composition stays in App.jsx.
 export const FEATURED_TILES = [
     { key: 'randommix', name: 'Random Mix', subtitle: 'Adaptive cross-topic quiz', color: 'featured' },
-    { key: 'custom', name: 'Custom Lesson', subtitle: 'Build your own mixed quiz', color: 'featured' },
-    { key: 'gym', name: 'Gym', subtitle: 'Adaptive workout across all 7 gym puzzles', color: 'featured' },
-    { key: 'treasurehunt', name: 'Treasure Hunt', subtitle: 'Solve & seek on a treasure grid', color: 'featured' },
-    { key: 'contrastlist', name: 'Contrast Challenge', subtitle: 'Distinguish similar concepts', color: 'featured' },
     { key: 'vachana', name: 'Vachana', subtitle: 'Mathematical Literacy Lab', color: 'featured' },
 ]
 
+export function filterVisibleRandomMixTopics(topics, visibleTiles = TILES) {
+    const visibleKeys = new Set(visibleTiles.map(({ key }) => key))
+    return topics.filter(({ key }) => visibleKeys.has(key))
+}
+
 // Hamburger pin for Visual Learning Universe (#191); also on home grid (#216).
 export const MATH_LAB_ENTRY = { key: 'math-lab', name: 'Visual Learning Universe', subtitle: 'Visual, Mensuration & Addition labs', color: 'orange' }
-
-// Hamburger pin for GeoCraft (#191); also on home grid (#215).
-export const GEOCRAFT_ENTRY = { key: 'geocraft', name: 'GeoCraft', subtitle: 'Interactive Geometry Lab', color: 'featured' }
 
 export default TILES
