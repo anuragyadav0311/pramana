@@ -1,7 +1,12 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
+import { TILES, FEATURED_TILES, MATH_LAB_ENTRY } from './features/tiles';
 
 // ─── PathMap data & algorithms ───────────────────────────────────────────────
 // Graph data (fetched from <base>/graph-data.json so it works under /summership/, same file index.html/path.html use)
+const PM_VISIBLE_MODULE_IDS = new Set(
+  [...TILES, ...FEATURED_TILES, MATH_LAB_ENTRY].map(({ key }) => key)
+);
+
 export let pmNodes = [];
 export let pmEdges = [];
 export let pmCatColor = {};
@@ -10,6 +15,14 @@ export let pmPrereqMap = {};
 export let pmSuccessorMap = {};
 
 let pmGraphDataPromise = null;
+
+export function pmFilterVisibleGraph(nodes, edges) {
+  const visibleNodes = nodes.filter((node) => PM_VISIBLE_MODULE_IDS.has(node.id));
+  const visibleNodeIds = new Set(visibleNodes.map((node) => node.id));
+  const visibleEdges = edges.filter(([from, to]) => visibleNodeIds.has(from) && visibleNodeIds.has(to));
+
+  return { nodes: visibleNodes, edges: visibleEdges };
+}
 
 export function pmBuildDerivedMaps() {
   pmNodeById = Object.fromEntries(pmNodes.map((n) => [n.id, n]));
@@ -29,8 +42,9 @@ export function pmFetchGraphData() {
         return res.json();
       })
       .then(({ categories, nodes, edges }) => {
-        pmNodes = nodes;
-        pmEdges = edges;
+        const visibleGraph = pmFilterVisibleGraph(nodes, edges);
+        pmNodes = visibleGraph.nodes;
+        pmEdges = visibleGraph.edges;
         pmCatColor = Object.fromEntries(Object.entries(categories).map(([id, c]) => [id, c.color]));
         pmBuildDerivedMaps();
       });
@@ -136,7 +150,7 @@ if (typeof window !== 'undefined') {
 }
 
 export function pmTrackAnswer(moduleId, difficulty, isCorrect) {
-  if (!moduleId) return;
+  if (!moduleId || !PM_VISIBLE_MODULE_IDS.has(moduleId)) return;
   const diff = ['easy', 'medium', 'hard'].includes(difficulty) ? difficulty : 'medium';
   const data = pmTrackLoad();
   const stat = data[moduleId] || pmEmptyModuleStat();
