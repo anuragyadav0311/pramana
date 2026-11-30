@@ -4,7 +4,6 @@ import {
   usePmGraphData,
   installPmAnswerInterceptor,
   pmTrackGetStats,
-  pmGetCurrentSuggestedModule,
   getPmNavigateFn,
   usePmModuleTracking,
   pmNodes,
@@ -205,103 +204,6 @@ const PM_STYLES = `
   line-height: 1.3;
 }
 `;
-
-const QUEST_BANNER_STYLES = `
-.quest-banner-row {
-  display: flex;
-  justify-content: center;
-  margin-bottom: 24px;
-  padding: 0 16px;
-}
-.quest-banner-btn {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  width: 100%;
-  max-width: 568px;
-  background: linear-gradient(135deg, rgba(254, 180, 123, 0.08) 0%, rgba(255, 126, 95, 0.08) 100%);
-  border: 1.5px solid var(--clr-accent, #feb47b);
-  border-radius: 12px;
-  padding: 16px 20px;
-  text-align: left;
-  cursor: pointer;
-  box-shadow: var(--shadow-card);
-  transition: transform 0.2s, box-shadow 0.2s, background 0.2s;
-  font-family: var(--font-body, system-ui, sans-serif);
-}
-.quest-banner-btn:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 18px rgba(254, 180, 123, 0.18);
-  background: linear-gradient(135deg, rgba(254, 180, 123, 0.15) 0%, rgba(255, 126, 95, 0.15) 100%);
-}
-.quest-banner-content {
-  flex: 1;
-}
-.quest-banner-header {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 4px;
-}
-.quest-banner-tag {
-  font-size: 0.72rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.8px;
-  color: var(--clr-accent, #feb47b);
-  font-family: var(--font-body, system-ui, sans-serif);
-}
-.quest-banner-title {
-  margin: 0;
-  font-size: 1.08rem;
-  font-weight: 700;
-  color: var(--clr-text, #fff);
-  font-family: var(--font-body, system-ui, sans-serif);
-}
-.quest-banner-subtitle {
-  margin: 0;
-  font-size: 0.8rem;
-  color: var(--clr-text-soft, #a89e94);
-  line-height: 1.4;
-  font-family: var(--font-body, system-ui, sans-serif);
-}
-.quest-banner-arrow {
-  font-size: 1.3rem;
-  color: var(--clr-accent, #feb47b);
-  margin-left: 12px;
-  font-weight: bold;
-  transition: transform 0.2s;
-}
-.quest-banner-btn:hover .quest-banner-arrow {
-  transform: translateX(2px);
-}
-`;
-
-function PmQuestBanner({ onSelect }) {
-  const graphStatus = usePmGraphData();
-  const suggested = useMemo(() => {
-    return graphStatus === 'ready' ? pmGetCurrentSuggestedModule() : null;
-  }, [graphStatus]);
-
-  if (!suggested) return null;
-
-  return (
-    <div className="quest-banner-row">
-      <style>{QUEST_BANNER_STYLES}</style>
-      <button className="quest-banner-btn" onClick={() => onSelect(suggested.id)}>
-        <div className="quest-banner-content">
-          <div className="quest-banner-header">
-            <Rocket size={15} style={{ color: 'var(--clr-accent, #e8864a)' }} />
-            <span className="quest-banner-tag">Today's Quest</span>
-          </div>
-          <h3 className="quest-banner-title">{suggested.label}</h3>
-          <p className="quest-banner-subtitle">{suggested.sub || 'Embark on your next learning step!'}</p>
-        </div>
-        <div className="quest-banner-arrow">➔</div>
-      </button>
-    </div>
-  );
-}
 
 function PmTrackDots({ moduleId }) {
   const stat = pmTrackGetStats(moduleId);
@@ -1111,44 +1013,9 @@ function PmHomePath({ path, known, goalIds, onToggleKnown, onSelect }) {
 }
 
 // ═══════════════════════════════════════════════════════════════
-// PmHamburgerItem — Level Map / Path entry inside hamburger menu
-// ═══════════════════════════════════════════════════════════════
-function PmHamburgerItem({ onOpen }) {
-  const { goalIds, known, path, pmStatus } = usePathmapState();
-  const stepsLeft = path.filter((id) => !known.has(id)).length;
-
-  return (
-    <button
-      onClick={onOpen}
-      disabled={pmStatus !== 'ready'}
-      style={{
-        display: 'block', width: '100%', textAlign: 'left', padding: '10px 16px',
-        background: 'none', border: 'none', cursor: pmStatus === 'ready' ? 'pointer' : 'not-allowed',
-        opacity: pmStatus === 'ready' ? 1 : 0.6,
-        color: 'var(--clr-text)', fontFamily: 'var(--font-body)', fontSize: '0.95rem',
-        transition: 'background var(--transition)', borderBottom: '1px solid var(--clr-border)',
-      }}
-      onMouseEnter={e => e.currentTarget.style.background = 'var(--clr-hover-strong)'}
-      onMouseLeave={e => e.currentTarget.style.background = 'none'}
-    >
-      <strong style={{ color: 'var(--clr-accent)' }}>
-        {pmStatus !== 'ready' ? '📍 Loading…' : goalIds.length > 0 ? `📍 Path (${stepsLeft} left)` : '📍 Level Map'}
-      </strong>
-      <span style={{ display: 'block', fontSize: '0.78rem', color: 'var(--clr-text-soft)', marginTop: '2px' }}>
-        Learn by prerequisite path
-      </span>
-    </button>
-  );
-}
-
-function PmHeaderPill(props) {
-  return <PmHamburgerItem {...props} />;
-}
-
-// ═══════════════════════════════════════════════════════════════
 // PmGoalModal — "🗺 Learn by Path" popup modal
 // ═══════════════════════════════════════════════════════════════
-function PmGoalModal({ open, onClose }) {
+function PmGoalModal({ open, onClose, onKeepPath }) {
   const { goalIds, known, path, setGoal, clearGoal, toggleKnown, resetKnown, pmStatus } = usePathmapState();
 
   if (!open) return null;
@@ -1182,7 +1049,7 @@ function PmGoalModal({ open, onClose }) {
           🗺 Learn by Path
         </h2>
         <p style={{ margin: '0 0 20px', fontSize: '0.83rem', color: 'var(--clr-text-soft)' }}>
-          Pick a goal topic — we'll build your path below the search bar on the home screen.
+          Pick a goal topic, then show your saved path above the puzzles on the All Puzzles tab.
         </p>
 
         {pmStatus !== 'ready' ? (
@@ -1240,10 +1107,7 @@ function PmGoalModal({ open, onClose }) {
             <button
               onClick={() => {
                 onClose();
-                setTimeout(() => {
-                  const el = document.querySelector('.pmh-panel');
-                  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                }, 50);
+                onKeepPath?.();
               }}
               style={{
                 width: '100%', padding: '11px',
@@ -1428,9 +1292,6 @@ export {
   PmGoalPicker,
   PmStatsBar,
   PmSnakePath,
-  PmQuestBanner,
   PmGoalModal,
   PmHomeSection,
-  PmHamburgerItem,
-  PmHeaderPill,
 };
